@@ -58,6 +58,14 @@ jobs:
           cargo check -p odeyoh-asr --no-default-features
           cargo check -p odeyoh-cli --no-default-features
 
+      - name: Verify crate packaging manifests
+        run: |
+          for crate in odeyoh-core odeyoh-models odeyoh-audio odeyoh-asr odeyoh-text odeyoh-eval odeyoh-input odeyoh-cli; do
+            echo "::group::cargo package --list -p ${crate}"
+            cargo package --list --locked -p "${crate}" > /dev/null
+            echo "::endgroup::"
+          done
+
   audit:
     name: Security audit
     runs-on: ubuntu-latest
