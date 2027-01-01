@@ -13,7 +13,10 @@ jobs:
     name: T0/T1 fast checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          # PR merge refs are SHA-256 commits here; fetch the head branch by name.
+          ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Install system dependencies
         run: sudo apt-get update && sudo apt-get install -y pkg-config libssl-dev libasound2-dev libwayland-dev cmake build-essential libclang-dev
@@ -59,7 +62,9 @@ jobs:
     name: Security audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
       - uses: rustsec/audit-check@v2.0.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
