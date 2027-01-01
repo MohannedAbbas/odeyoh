@@ -7,7 +7,7 @@ Unix-socket control protocol so a desktop shortcut can call `odeyoh toggle`.
 ```text
 odeyohd [--socket <PATH>] [--lang en|es] [--engine auto|parakeet|whisper|fake]
         [--model <PATH>] [--fake-transcript <TEXT>] [--spoken-punctuation]
-        [--device <ID>] [--sink wayland|ibus|fcitx|stdout]
+        [--device <ID>] [--sink wayland|ibus|fcitx|portal|stdout]
 ```
 
 - Default socket: `$XDG_RUNTIME_DIR/odeyoh/odeyohd.sock`.
@@ -19,8 +19,8 @@ odeyohd [--socket <PATH>] [--lang en|es] [--engine auto|parakeet|whisper|fake]
 - Default sink `wayland`: input-method-v2 with virtual-keyboard fallback.
   `--sink ibus` delivers through a running IBus daemon (GNOME/IBus desktops);
   `--sink fcitx` delivers through the odeyoh Fcitx5 addon (KDE/Fcitx5
-  sessions); `--sink stdout` is useful for debugging without typing into
-  windows.
+  sessions); `--sink portal` uses the RemoteDesktop portal keysym fallback;
+  `--sink stdout` is useful for debugging without typing into windows.
 - The microphone is opened only while recording. `Stop`/`Toggle` flush the
   in-progress utterance and deliver it; `Cancel` discards it; `Shutdown` exits.
 - A `FocusToken` is captured at session start; IME-aware focus changes refuse

@@ -59,7 +59,7 @@ method a short 300 ms window before falling back.
 
 **Caveat:** keyboard-level input means a newline is Return (it executes a line
 in a terminal). GNOME/IBus delivery lives in `odeyoh-ibus`, KDE/Fcitx5 delivery
-in `odeyoh-fcitx`; portal remain a later slice.
+in `odeyoh-fcitx`, and the RemoteDesktop portal fallback in `odeyoh-portal`.
 
 Diagnostic without typing anything (it does upload a generated keymap):
 

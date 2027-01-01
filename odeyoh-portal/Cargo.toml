@@ -1,0 +1,13 @@
+[package]
+name = "odeyoh-portal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "xdg-desktop-portal RemoteDesktop text delivery backend for odeyoh"
+repository.workspace = true
+
+[dependencies]
+odeyoh-core.workspace = true
+thiserror.workspace = true
+zbus.workspace = true

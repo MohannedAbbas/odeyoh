@@ -19,6 +19,7 @@ CRATES=(
   odeyoh-input
   odeyoh-ibus
   odeyoh-fcitx
+  odeyoh-portal
   odeyohd
   odeyoh-cli
 )

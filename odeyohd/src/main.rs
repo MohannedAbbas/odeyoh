@@ -13,6 +13,7 @@ use odeyoh_fcitx::FcitxTextDelivery;
 use odeyoh_ibus::IbusTextDelivery;
 use odeyoh_input::{FocusToken, StdoutSink, WaylandTextDelivery};
 use odeyoh_models::{ModelStore, find_model};
+use odeyoh_portal::PortalTextDelivery;
 use odeyohd::{
     CaptureBackend, CaptureSession, Daemon, DaemonOptions, DaemonServer, DictationSink,
     default_socket_path,
@@ -53,7 +54,7 @@ struct Args {
     #[arg(long)]
     device: Option<String>,
 
-    /// Where transcripts go (stdout is useful for debugging; wayland/ibus/fcitx insert into the focused app)
+    /// Where transcripts go (stdout is useful for debugging; wayland/ibus/fcitx/portal insert into the focused app)
     #[arg(long, value_enum, default_value_t = SinkChoice::Wayland)]
     sink: SinkChoice,
 }
@@ -76,6 +77,7 @@ enum SinkChoice {
     Wayland,
     Ibus,
     Fcitx,
+    Portal,
 }
 
 enum DaemonSink {
@@ -83,12 +85,15 @@ enum DaemonSink {
     Wayland(WaylandTextDelivery),
     Ibus(IbusTextDelivery),
     Fcitx(FcitxTextDelivery),
+    Portal(PortalTextDelivery),
 }
 
 impl DictationSink for DaemonSink {
     fn focus_token(&mut self) -> Result<FocusToken, String> {
         match self {
-            Self::Stdout(_) | Self::Ibus(_) | Self::Fcitx(_) => Ok(FocusToken::unfocused()),
+            Self::Stdout(_) | Self::Ibus(_) | Self::Fcitx(_) | Self::Portal(_) => {
+                Ok(FocusToken::unfocused())
+            }
             Self::Wayland(sink) => sink.focus_token().map_err(|error| error.to_string()),
         }
     }
@@ -102,6 +107,7 @@ impl DictationSink for DaemonSink {
                 .map_err(|error| error.to_string()),
             Self::Ibus(sink) => sink.deliver(text).map_err(|error| error.to_string()),
             Self::Fcitx(sink) => sink.deliver(text).map_err(|error| error.to_string()),
+            Self::Portal(sink) => sink.deliver(text).map_err(|error| error.to_string()),
         }
     }
 }
@@ -200,6 +206,9 @@ fn make_sink(choice: SinkChoice) -> Result<DaemonSink, String> {
         SinkChoice::Fcitx => FcitxTextDelivery::bind()
             .map(DaemonSink::Fcitx)
             .map_err(|error| format!("Fcitx5 text delivery is unavailable: {error}")),
+        SinkChoice::Portal => PortalTextDelivery::connect()
+            .map(DaemonSink::Portal)
+            .map_err(|error| format!("Portal text delivery is unavailable: {error}")),
     }
 }
 

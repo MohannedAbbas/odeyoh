@@ -55,15 +55,15 @@ These commands talk to a running `odeyohd` over its Unix socket (default
 desktop shortcut; `status` prints `idle` or `recording`; a non-ok response from
 the daemon is printed as an error and exits 1. See [docs/DAEMON.md](../docs/DAEMON.md).
 
-## Deliver (Wayland / IBus / Fcitx5)
+## Deliver (Wayland / IBus / Fcitx5 / portal)
 
 ```text
 odeyoh deliver --text <TEXT> [--wait-ms 5000]
-               [--method auto|input-method|virtual-keyboard|ibus|fcitx]
+               [--method auto|input-method|virtual-keyboard|ibus|fcitx|portal]
 ```
 
 - `auto` (default): tries Wayland delivery first (input-method-v2, then virtual
-  keyboard), then IBus, then the Fcitx5 addon.
+  keyboard), then IBus, then the Fcitx5 addon, then the RemoteDesktop portal.
 - `input-method`: only `zwp_input_method_v2`; fails if no IME-aware text input
   is focused.
 - `virtual-keyboard`: waits `--wait-ms` so you can focus the target (which may
@@ -76,6 +76,10 @@ odeyoh deliver --text <TEXT> [--wait-ms 5000]
   Fcitx5 addon to connect, then commits through the focused Fcitx5 input
   context. Covers KDE/Fcitx5 sessions; see
   [contrib/fcitx5/README.md](../contrib/fcitx5/README.md).
+- `portal`: creates/reuses an `xdg-desktop-portal` RemoteDesktop session
+  (keyboard access) and injects keysyms. The first delivery shows the desktop's
+  permission dialog; see [odeyoh-portal/README.md](../odeyoh-portal/README.md).
+  Keysym injection is layout/app-sensitive and is the last-resort fallback.
 
 On success it prints `delivered`; failures exit 1 with the reason. The
 virtual-keyboard path is keyboard-level input: newline sends Return, so in a
@@ -99,6 +103,9 @@ cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" --method ibus
 
 # KDE/Fcitx5 desktops (requires the odeyoh Fcitx5 addon)
 cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" --method fcitx
+
+# last-resort portal fallback (first delivery prompts for RemoteDesktop permission)
+cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" --method portal
 ```
 
 ## Listen and devices
@@ -107,7 +114,7 @@ cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" --method fcitx
 odeyoh devices
 odeyoh listen [--lang en|es] [--engine auto|parakeet|whisper|fake] [--model <PATH>]
               [--fake-transcript <TEXT>] [--spoken-punctuation] [--once]
-              [--device <ID>] [--sink stdout|wayland|ibus|fcitx]
+              [--device <ID>] [--sink stdout|wayland|ibus|fcitx|portal]
 ```
 
 `listen` opens the system default input (or `--device` from `odeyoh devices`),
@@ -122,7 +129,8 @@ first (300 ms wait for activation), then the virtual-keyboard fallback types
 into the focused app. `--sink ibus` sends each transcript through
 `odeyoh-ibus::IbusTextDelivery` (requires a running IBus daemon);
 `--sink fcitx` sends each transcript through `odeyoh-fcitx::FcitxTextDelivery`
-(requires the odeyoh Fcitx5 addon).
+(requires the odeyoh Fcitx5 addon); `--sink portal` uses the RemoteDesktop
+portal (permission dialog on first utterance).
 
 The capture + segmentation + transcription loop is covered by fast tests with
 synthetic audio and a recording engine. A live microphone check passed on

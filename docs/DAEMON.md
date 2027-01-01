@@ -81,6 +81,24 @@ fcitx5 without a desktop session:
 Real KDE desktop field validation is still pending; `odeyoh deliver --method
 fcitx --text "hola"` is a quick manual smoke test on a live session.
 
+### Portal fallback (any desktop)
+
+When no input-method backend is available, the daemon can use
+`xdg-desktop-portal` RemoteDesktop keyboard injection:
+
+```sh
+./target/debug/odeyohd --lang en --sink portal
+```
+
+The first transcript creates a RemoteDesktop session and prompts the desktop
+for remote-desktop/keyboard permission; later transcripts reuse the session.
+Keysym injection is layout/app-sensitive and is the last-resort fallback. The
+portal protocol is tested against a mock portal service without a dialog:
+
+```sh
+./scripts/tests/portal-live.sh
+```
+
 ## One-command local install (`make install`)
 
 From the repository root:

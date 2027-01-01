@@ -51,6 +51,29 @@ fn daemon_binary_with_fcitx_sink_binds_the_addon_socket() {
 }
 
 #[test]
+fn daemon_binary_with_portal_sink_reports_unavailable_session_bus() {
+    let output = Command::new(env!("CARGO_BIN_EXE_odeyohd"))
+        .env(
+            "DBUS_SESSION_BUS_ADDRESS",
+            "unix:path=/nonexistent-odeyoh-test-session-bus",
+        )
+        .args([
+            "--engine",
+            "fake",
+            "--fake-transcript",
+            "hola",
+            "--sink",
+            "portal",
+        ])
+        .output()
+        .expect("run odeyohd");
+
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("portal"), "{stderr}");
+}
+
+#[test]
 fn daemon_binary_with_ibus_sink_reports_unavailable_ibus() {
     let output = Command::new(env!("CARGO_BIN_EXE_odeyohd"))
         .env_remove("IBUS_ADDRESS")

@@ -25,6 +25,7 @@ odeyoh-eval.workspace = true
 odeyoh-fcitx.workspace = true
 odeyoh-ibus.workspace = true
 odeyoh-input.workspace = true
+odeyoh-portal.workspace = true
 odeyoh-models.workspace = true
 odeyoh-text.workspace = true
 odeyohd.workspace = true

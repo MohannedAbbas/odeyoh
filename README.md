@@ -43,6 +43,12 @@ will change as external consumers appear.
   focused input context, refusing password/sensitive fields. Use
   `--method fcitx` / `--sink fcitx`; `auto` falls back to Fcitx5 after IBus
   (KDE/Fcitx5 sessions).
+- **Portal RemoteDesktop fallback** (`odeyoh-portal`): creates an
+  `xdg-desktop-portal` RemoteDesktop session with keyboard access and injects
+  each character as an X11/XKB keysym press/release pair via
+  `NotifyKeyboardKeysym`. Use `--method portal` / `--sink portal`; `auto` uses
+  it last. The first delivery triggers the desktop's remote-desktop permission
+  dialog; the session is reused until it fails or the sink is dropped.
 - **Resident daemon `odeyohd`** with a JSON-over-Unix-socket control protocol:
   `odeyoh toggle/start/stop/cancel/status/shutdown`, so a COSMIC shortcut can
   call `odeyoh toggle`. See [docs/DAEMON.md](docs/DAEMON.md).
@@ -53,9 +59,9 @@ will change as external consumers appear.
 
 The daemon also ships a systemd user unit (`contrib/systemd/odeyohd.service`)
 and guards focus changes for IME-aware Wayland inputs. Not yet:
-portal/RemoteDesktop backend, IBus/Fcitx5 focus guards and preedit streaming,
-real GNOME/KDE desktop field validation, focus locking between two non-IME
-terminals, GTK settings app, true streaming pre-edit. A live-microphone check passed on 2026-12-31 (48 kHz
+IBus/Fcitx5/portal focus guards and preedit streaming, real GNOME/KDE desktop
+field validation, portal session persistence, focus locking between two
+non-IME terminals, GTK settings app, true streaming pre-edit. A live-microphone check passed on 2026-12-31 (48 kHz
 stereo, English and Spanish with real Parakeet), and the Wayland input-method-v2
 and virtual-keyboard paths were verified live on COSMIC. A T2 nightly workflow
 runs real Parakeet and Whisper model tests.
@@ -75,6 +81,7 @@ Each crate lives in its own top-level subfolder:
 | `odeyoh-input/` | `odeyoh-input` | Stdout sinks, Wayland IM + virtual keyboard delivery. |
 | `odeyoh-ibus/` | `odeyoh-ibus` | IBus D-Bus engine/component registration and `CommitText` delivery. |
 | `odeyoh-fcitx/` | `odeyoh-fcitx` | Fcitx5 addon socket server/delivery; addon source in `contrib/fcitx5/`. |
+| `odeyoh-portal/` | `odeyoh-portal` | xdg-desktop-portal RemoteDesktop keysym fallback. |
 | `odeyohd/` | `odeyohd` | Resident dictation daemon + Unix control socket. |
 | `odeyoh-cli/` | `odeyoh-cli` | The `odeyoh` binary, including daemon control commands. |
 | `fixtures/` | — | WAV fixtures and `manifest.toml`. |
@@ -215,6 +222,14 @@ For KDE/Fcitx5 sessions (requires the odeyoh Fcitx5 addon, see
 cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" --method fcitx
 # or run the daemon with: odeyohd --lang es --sink fcitx
 ./scripts/tests/fcitx-live.sh  # builds the addon + runs headless fcitx5 live test
+```
+
+For the last-resort `xdg-desktop-portal` RemoteDesktop fallback (first delivery
+shows the desktop's permission dialog):
+
+```sh
+cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" --method portal
+./scripts/tests/portal-live.sh  # mock portal protocol check
 ```
 
 Offline evaluation from a predictions JSON object (fixture id → hypothesis):
