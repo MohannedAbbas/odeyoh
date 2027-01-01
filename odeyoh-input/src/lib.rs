@@ -34,8 +34,8 @@ mod wayland;
 
 pub use virtual_keyboard::{MAX_KEYMAP_CHARS, WaylandVirtualKeyboard, build_keymap};
 pub use wayland::{
-    DeliveryMethod, InputError, MAX_COMMIT_BYTES, WaylandInputMethod, WaylandTextDelivery,
-    chunk_text,
+    DeliveryMethod, FocusToken, InputError, MAX_COMMIT_BYTES, WaylandInputMethod,
+    WaylandTextDelivery, chunk_text,
 };
 
 /// Write delivered text to any [`Write`] implementation.

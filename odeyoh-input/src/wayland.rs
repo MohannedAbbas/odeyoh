@@ -42,6 +42,37 @@ pub enum InputError {
 
     #[error("character {0:?} cannot be typed with the virtual keyboard")]
     UnsupportedChar(char),
+
+    #[error("focus changed during recording; refusing to insert text into a different window")]
+    FocusChanged,
+}
+
+/// Opaque focus identity captured when a dictation session starts and checked
+/// again before delivery. Only `zwp_input_method_v2` exposes enough state to
+/// detect focus changes: `active` means an IME-aware text input was focused,
+/// and `generation` changes on every activation, so moving between two text
+/// inputs invalidates the token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FocusToken {
+    active: bool,
+    generation: u64,
+}
+
+impl FocusToken {
+    /// Token used when no input method is active (for example, only the
+    /// virtual-keyboard fallback is available). It cannot detect focus changes
+    /// between non-IME clients.
+    pub fn unfocused() -> Self {
+        Self {
+            active: false,
+            generation: 0,
+        }
+    }
+
+    /// Whether this token refers to an active IME-aware text input.
+    pub fn is_ime_focused(&self) -> bool {
+        self.active
+    }
 }
 
 /// Split text into chunks of at most `max_bytes` UTF-8 bytes without ever
@@ -74,6 +105,7 @@ pub fn chunk_text(text: &str, max_bytes: usize) -> Vec<&str> {
 struct WaylandState {
     active: bool,
     done_count: u32,
+    generation: u64,
     unavailable: bool,
 }
 
@@ -123,7 +155,10 @@ impl Dispatch<ZwpInputMethodV2, ()> for WaylandState {
         _qh: &QueueHandle<Self>,
     ) {
         match event {
-            zwp_input_method_v2::Event::Activate => state.active = true,
+            zwp_input_method_v2::Event::Activate => {
+                state.active = true;
+                state.generation = state.generation.wrapping_add(1);
+            }
             zwp_input_method_v2::Event::Deactivate => state.active = false,
             zwp_input_method_v2::Event::Done => {
                 state.done_count = state.done_count.wrapping_add(1);
@@ -185,6 +220,21 @@ impl WaylandInputMethod {
     /// focused text input.
     pub fn is_active(&self) -> bool {
         self.state.active
+    }
+
+    /// Drain pending events and return the current focus token for this input
+    /// method. An active IME text input gets a generation-specific token;
+    /// otherwise the token is [`FocusToken::unfocused`].
+    pub fn focus_token(&mut self) -> Result<FocusToken, InputError> {
+        self.roundtrip()?;
+        if self.state.active && !self.state.unavailable {
+            Ok(FocusToken {
+                active: true,
+                generation: self.state.generation,
+            })
+        } else {
+            Ok(FocusToken::unfocused())
+        }
     }
 
     /// Wait up to `timeout` for the compositor to activate the input method
@@ -337,6 +387,50 @@ impl WaylandTextDelivery {
 
         self.commit_via_virtual_keyboard(text, Duration::from_millis(2))?;
         Ok(Some(DeliveryMethod::VirtualKeyboard))
+    }
+
+    /// Capture the current focus token. For an IME-aware text input this
+    /// includes an activation generation, so moving to another text input
+    /// changes the token; otherwise it is [`FocusToken::unfocused`].
+    pub fn focus_token(&mut self) -> Result<FocusToken, InputError> {
+        match self.input_method.as_mut() {
+            Some(input_method) => input_method.focus_token(),
+            None => Ok(FocusToken::unfocused()),
+        }
+    }
+
+    /// Deliver text only if focus still matches `token` (captured at session
+    /// start). If focus moved, returns [`InputError::FocusChanged`] instead of
+    /// typing into a different window. When the original focus was not an
+    /// IME-aware input, the virtual keyboard is used; focus changes between
+    /// two non-IME clients cannot be detected by this protocol.
+    pub fn commit_text_if_focused(
+        &mut self,
+        text: &str,
+        token: &FocusToken,
+        wait: Duration,
+    ) -> Result<Option<DeliveryMethod>, InputError> {
+        if text.is_empty() {
+            return Ok(None);
+        }
+
+        let current = self.focus_token()?;
+        if current != *token {
+            return Err(InputError::FocusChanged);
+        }
+
+        if token.active {
+            match self.commit_via_input_method(text, wait) {
+                Ok(()) => Ok(Some(DeliveryMethod::InputMethod)),
+                Err(InputError::NotActive { .. } | InputError::Unavailable) => {
+                    Err(InputError::FocusChanged)
+                }
+                Err(error) => Err(error),
+            }
+        } else {
+            self.commit_via_virtual_keyboard(text, Duration::from_millis(2))?;
+            Ok(Some(DeliveryMethod::VirtualKeyboard))
+        }
     }
 
     fn ensure_virtual_keyboard(&mut self) -> Result<&mut WaylandVirtualKeyboard, InputError> {

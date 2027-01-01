@@ -2,7 +2,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 
 use odeyoh_audio::{AudioError, Segmenter, SegmenterConfig, canonicalize_pcm};
-use odeyoh_core::{AsrEngine, Language, PcmAudio, TextSink, TranscriptionRequest};
+use odeyoh_core::{AsrEngine, Language, PcmAudio, TranscriptionRequest};
+use odeyoh_input::FocusToken;
 use odeyoh_text::{TextOptions, TextPipeline};
 
 use crate::protocol::{Command, Response, State};
@@ -29,6 +30,17 @@ pub trait CaptureBackend {
 
     /// Stop the current capture stream, if any.
     fn close(&mut self) {}
+}
+
+/// Output used by [`Daemon`] for finalized text. Implementations that can
+/// detect focus changes capture a [`FocusToken`] at session start and verify
+/// it before delivering; the default token is inert (no guard).
+pub trait DictationSink {
+    fn focus_token(&mut self) -> Result<FocusToken, String> {
+        Ok(FocusToken::unfocused())
+    }
+
+    fn deliver(&mut self, text: &str, focus: &FocusToken) -> Result<(), String>;
 }
 
 /// Configuration for a daemon session.
@@ -58,10 +70,11 @@ struct Recording {
 /// commands and [`Daemon::poll_audio`] to drain capture audio.
 pub struct Daemon {
     engine: Box<dyn AsrEngine>,
-    sink: Box<dyn TextSink>,
+    sink: Box<dyn DictationSink>,
     capture: Box<dyn CaptureBackend>,
     options: DaemonOptions,
     recording: Option<Recording>,
+    focus: Option<FocusToken>,
     last_error: Option<String>,
     shutdown: bool,
 }
@@ -69,7 +82,7 @@ pub struct Daemon {
 impl Daemon {
     pub fn new(
         engine: Box<dyn AsrEngine>,
-        sink: Box<dyn TextSink>,
+        sink: Box<dyn DictationSink>,
         capture: Box<dyn CaptureBackend>,
         options: DaemonOptions,
     ) -> Self {
@@ -79,6 +92,7 @@ impl Daemon {
             capture,
             options,
             recording: None,
+            focus: None,
             last_error: None,
             shutdown: false,
         }
@@ -161,6 +175,14 @@ impl Daemon {
             return Response::ok(State::Recording);
         }
 
+        let focus = match self.sink.focus_token() {
+            Ok(focus) => focus,
+            Err(error) => {
+                self.last_error = Some(error.clone());
+                return Response::err(State::Idle, error);
+            }
+        };
+
         let session = match self.capture.open(self.options.device.as_deref()) {
             Ok(session) => session,
             Err(error) => {
@@ -179,6 +201,7 @@ impl Daemon {
         };
 
         self.recording = Some(Recording { session, segmenter });
+        self.focus = Some(focus);
         self.last_error = None;
         Response::ok(State::Recording)
     }
@@ -191,11 +214,13 @@ impl Daemon {
 
         if let Some(segment) = recording.segmenter.flush() {
             if let Err(error) = self.process_segment(segment) {
-                self.last_error = Some(error);
-                return Response::err(State::Idle, self.last_error.clone().unwrap_or_default());
+                self.focus = None;
+                self.last_error = Some(error.clone());
+                return Response::err(State::Idle, error);
             }
         }
 
+        self.focus = None;
         Response::ok(State::Idle)
     }
 
@@ -203,6 +228,7 @@ impl Daemon {
         if self.recording.take().is_some() {
             self.capture.close();
         }
+        self.focus = None;
         self.last_error = None;
         Response::ok(State::Idle)
     }
@@ -218,6 +244,7 @@ impl Daemon {
         if self.recording.take().is_some() {
             self.capture.close();
         }
+        self.focus = None;
         self.last_error = Some(message);
     }
 
@@ -236,9 +263,8 @@ impl Daemon {
                 spoken_punctuation: self.options.spoken_punctuation,
             },
         );
-        self.sink
-            .deliver(&text)
-            .map_err(|error| error.to_string())?;
+        let focus = self.focus.unwrap_or_else(FocusToken::unfocused);
+        self.sink.deliver(&text, &focus)?;
         Ok(())
     }
 }

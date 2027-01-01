@@ -38,6 +38,52 @@ do not want the default socket:
 `--sink stdout` prints finalized transcripts instead of inserting them, which is
 handy for debugging the daemon without a focused text field.
 
+## Run as a systemd user service
+
+```sh
+cargo build --release -p odeyohd -p odeyoh-cli
+install -Dm755 target/release/odeyohd ~/.local/bin/odeyohd
+install -Dm755 target/release/odeyoh ~/.local/bin/odeyoh
+install -Dm644 contrib/systemd/odeyohd.service ~/.config/systemd/user/odeyohd.service
+
+# optional: point the service at a non-default model cache.
+# Use a real absolute path and do not leave the value empty; if you use the
+# default ~/.cache/odeyoh/models cache, skip this file.
+mkdir -p ~/.config/odeyoh
+printf 'ODEYOH_MODEL_CACHE=%s\n' "/tmp/opencode/models" > ~/.config/odeyoh/odeyohd.env
+
+systemctl --user daemon-reload
+systemctl --user enable --now odeyohd.service
+systemctl --user status odeyohd.service
+journalctl --user -u odeyohd.service -f
+```
+
+The unit (`contrib/systemd/odeyohd.service`) starts after
+`graphical-session.target`, restarts on failure, reads optional environment
+variables from `~/.config/odeyoh/odeyohd.env`, and runs
+`~/.local/bin/odeyohd --lang en`. If `WAYLAND_DISPLAY` is missing from the user
+manager environment, run `systemctl --user import-environment WAYLAND_DISPLAY`
+(or log out/in). Stop it with `systemctl --user disable --now odeyohd.service`.
+
+## Focus guard
+
+At `Start`/`Toggle` (idle -> recording), the daemon asks the sink for a
+`FocusToken` and keeps it for the session:
+
+- For `zwp_input_method_v2`, an active IME-aware text input produces a token
+  with the current activation generation. Every `activate`/`deactivate` changes
+  state; moving between two text inputs or to a non-IME client changes the
+  token.
+- For the virtual-keyboard-only path there is no IME activation, so the token is
+  `unfocused`.
+
+Before delivery the sink checks the token again. If it changed, delivery is
+refused (`focus changed during recording; refusing to insert text into a
+different window`), recording stops, and `odeyoh status` reports the error
+instead of typing into the wrong window. **Limit:** moving focus between two
+non-IME clients (for example, two terminals using the virtual-keyboard fallback)
+cannot be detected by this protocol and is not guarded yet.
+
 ## COSMIC shortcut
 
 1. Open COSMIC Settings -> Keyboard -> Shortcuts -> Custom Shortcuts.
@@ -56,14 +102,18 @@ terminals/non-IME apps).
 ## Behaviour and current limits
 
 - State is `idle` or `recording`; `Status` includes the last error (for example
-  no microphone) and returns `ok: false` while an error is pending.
+  no microphone or a focus change) and returns `ok: false` while an error is
+  pending.
 - `Start` and `Stop` are idempotent; `Toggle` flips state.
 - A second `odeyohd` on the same socket is rejected; stale socket files are
   removed on start; the socket is removed on clean exit.
-- The daemon currently targets Wayland (`--sink wayland` default) and has no
-  focus-token lock yet: text goes to whatever is focused at delivery time.
-- There is no systemd user unit yet; run it in a terminal or under your
-  session's autostart for now.
+- Focus changes are guarded for IME-aware Wayland inputs (see Focus guard
+  above); two non-IME clients (terminals via virtual keyboard) are not
+  distinguishable yet.
+- The systemd user unit is in `contrib/systemd/odeyohd.service`; terminal
+  execution still works for development.
 - Fast tests cover the protocol, socket lifecycle, daemon state machine,
-  capture failure, stop-flush, cancel, and binary start/status/shutdown with a
-  fake engine. The live COSMIC shortcut check passed manually on 2026-12-31.
+  capture failure, stop-flush, cancel, focus-token capture/failure, and binary
+  start/status/shutdown with a fake engine. The live COSMIC shortcut check
+  passed manually on 2026-12-31, and the systemd user service + shortcut check
+  passed on 2027-01-01.

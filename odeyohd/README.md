@@ -19,6 +19,11 @@ odeyohd [--socket <PATH>] [--lang en|es] [--engine auto|parakeet|whisper|fake]
   `--sink stdout` is useful for debugging without typing into windows.
 - The microphone is opened only while recording. `Stop`/`Toggle` flush the
   in-progress utterance and deliver it; `Cancel` discards it; `Shutdown` exits.
+- A `FocusToken` is captured at session start; IME-aware focus changes refuse
+  delivery instead of typing into a different window (non-IME terminal-to-terminal
+  changes are not detectable yet).
+- `contrib/systemd/odeyohd.service` runs it as a systemd user service; see
+  [docs/DAEMON.md](../docs/DAEMON.md).
 
 ## Library
 
@@ -30,8 +35,9 @@ The crate exposes the pieces other frontends/tests can reuse:
 - `DaemonServer::bind(path)` / `run(&mut Daemon)` — single-instance Unix-socket
   server (removes stale sockets, refuses a live second instance, deletes the
   socket on drop);
-- `Daemon` + `CaptureBackend`/`CaptureSession`/`DaemonOptions` — session state
-  machine testable with fake capture/engine/sink.
+- `Daemon` + `CaptureBackend`/`CaptureSession`/`DaemonOptions`/`DictationSink` —
+  session state machine testable with fake capture/engine/sink; sinks receive
+  the session's `FocusToken` at delivery time.
 
 ```rust,no_run
 use odeyohd::{Command, send_command};

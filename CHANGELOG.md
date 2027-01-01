@@ -69,6 +69,18 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 - Manual daemon/hotkey check (user-confirmed, 2026-12-31, COSMIC): resident
   `odeyohd` with a COSMIC shortcut bound to `odeyoh toggle` passed the manual
   dictation test.
+- Focus guard: `odeyoh-input::FocusToken` tracks `zwp_input_method_v2`
+  activation generation; `WaylandTextDelivery::commit_text_if_focused` refuses
+  delivery with `FocusChanged` if focus moved; `odeyohd::DictationSink` passes
+  the token captured at recording start to delivery. Daemon tests cover token
+  capture at start and focus-failure stop/report; non-IME terminal-to-terminal
+  focus changes remain unguarded.
+- Systemd user unit `contrib/systemd/odeyohd.service` plus install/run
+  instructions in `docs/DAEMON.md` (graphical-session target, restart on
+  failure, optional `~/.config/odeyoh/odeyohd.env`).
+- Manual systemd user service check (user-confirmed, 2027-01-01, COSMIC):
+  `odeyohd.service` enabled/running; COSMIC shortcut dictation worked
+  perfectly after pointing `ODEYOH_MODEL_CACHE` at the real model cache.
 - Wayland text delivery backend in `odeyoh-input`: `WaylandInputMethod` using
   `zwp_input_method_v2` (`commit_string` + `commit`, serial from `done`
   events), UTF-8-safe 4000-byte chunking, activation wait with timeout, and
