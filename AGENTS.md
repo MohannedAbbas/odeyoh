@@ -60,6 +60,34 @@ ODEYOH_WHISPER_MODEL=/path/to/ggml-large-v3-turbo-q5_0.bin \
 optional local tools; CI runs the audit job and the fast checks. Add coverage
 and semver gates as the crates approach 0.1 publish.
 
+## Git and PR workflow
+
+`main` is protected. Never commit directly to `main` and never push to `main`.
+
+For every change:
+
+1. Start from an up-to-date `main`:
+   ```sh
+   git switch main
+   git pull --ff-only
+   git switch -c <type>/<short-name>   # feat/, fix/, docs/, chore/, refactor/, test/
+   ```
+2. Do the work on the branch, staging only files that belong to the task. Never
+   use `git add -A` when untracked user files (for example `public.key`), local
+   caches or secrets may be present.
+3. Run the fast checks from `## Commands`.
+4. Commit, push the branch, and open a PR:
+   ```sh
+   git push -u origin <branch>
+   gh pr create --base main --head <branch> --fill
+   ```
+   The PR body should include a short summary, the tests/checks run, and any
+   `PLAN.md` update.
+5. Wait for CI and human review. Do not merge unless the user asks.
+6. After merge, sync `main` and delete the branch (local and remote).
+
+One coherent slice per PR. If a task grows, split it into separate branches/PRs.
+
 ## Working style
 
 - Small vertical slices: one behavior, tests, docs and CI in the same change.
