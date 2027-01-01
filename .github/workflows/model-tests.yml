@@ -16,7 +16,7 @@ jobs:
     env:
       ODEYOH_MODEL_CACHE: /home/runner/.cache/odeyoh/models
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.head_ref || github.ref_name }}
 
@@ -48,7 +48,7 @@ jobs:
       ODEYOH_WHISPER_MODEL: /home/runner/.cache/odeyoh/whisper/ggml-large-v3-turbo-q5_0.bin
       WHISPER_SHA256: 394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.head_ref || github.ref_name }}
 
