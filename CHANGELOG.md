@@ -7,8 +7,12 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
 ### Added
 
+- 0.2.0 release: publishes all nine workspace crates, including `odeyohd` for
+  the first time; builds remain CPU-only (Parakeet default, optional Whisper).
 - Initial workspace scaffold, each crate in its own top-level subfolder.
 - `odeyoh-core`: languages, canonical `PcmAudio`, transcripts, `AsrEngine`,
   `TextSink`, and `ScriptedAsrEngine` behind `test-util`.
