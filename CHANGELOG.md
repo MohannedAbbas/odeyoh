@@ -7,6 +7,28 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 
 ## [Unreleased]
 
+### Added
+
+- New `odeyoh-ibus` crate: pure-Rust `zbus` 5.19.3 IBus backend (IBus private-bus
+  address discovery with display preference and percent-decoded sockets;
+  `IBusComponent`/`IBusEngineDesc`/`IBusText` GVariant encoding;
+  `Factory`/`Engine` objects with focus and content-type state). `IbusTextDelivery`
+  registers the `odeyoh-stt` engine, switches global engine per delivery, emits
+  `CommitText`, and restores the previous engine (including after commit
+  failure) while tracking the last known user engine.
+- CLI/daemon integration: `odeyoh deliver --method ibus` (also `auto` fallback
+  when Wayland is unavailable), `odeyoh listen --sink ibus`, and
+  `odeyohd --sink ibus`; publish order includes `odeyoh-ibus` before `odeyohd`
+  and `odeyoh-cli`, CI/CD package-manifest loops and docs updated.
+- Live IBus verification harness `scripts/tests/ibus-live.sh` + ignored
+  `odeyoh-ibus/tests/live_ibus.rs`: against an isolated `ibus-daemon`, registers
+  the component/engine, delivers `CommitText` to a focused input context
+  (observed with `dbus-monitor`), and restores the previous engine across two
+  consecutive deliveries. Real GNOME/KDE desktop field validation remains
+  pending.
+- Workspace MSRV raised from Rust 1.85 to 1.87 for the patched `zbus` 5.19.3
+  line (fixes the recent `zbus`/`zvariant` denial-of-service advisories).
+
 ## [0.2.0] - 2027-01-01
 
 ### Added

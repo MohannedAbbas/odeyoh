@@ -9,6 +9,7 @@ use odeyoh_asr::ParakeetEngine;
 use odeyoh_asr::WhisperEngine;
 use odeyoh_audio::{AudioError, CaptureHandle, start_input};
 use odeyoh_core::{AsrEngine, Language, TextSink};
+use odeyoh_ibus::IbusTextDelivery;
 use odeyoh_input::{FocusToken, StdoutSink, WaylandTextDelivery};
 use odeyoh_models::{ModelStore, find_model};
 use odeyohd::{
@@ -51,7 +52,7 @@ struct Args {
     #[arg(long)]
     device: Option<String>,
 
-    /// Where transcripts go (stdout is useful for debugging; wayland inserts into the focused app)
+    /// Where transcripts go (stdout is useful for debugging; wayland/ibus insert into the focused app)
     #[arg(long, value_enum, default_value_t = SinkChoice::Wayland)]
     sink: SinkChoice,
 }
@@ -72,17 +73,19 @@ enum EngineChoice {
 enum SinkChoice {
     Stdout,
     Wayland,
+    Ibus,
 }
 
 enum DaemonSink {
     Stdout(StdoutSink),
     Wayland(WaylandTextDelivery),
+    Ibus(IbusTextDelivery),
 }
 
 impl DictationSink for DaemonSink {
     fn focus_token(&mut self) -> Result<FocusToken, String> {
         match self {
-            Self::Stdout(_) => Ok(FocusToken::unfocused()),
+            Self::Stdout(_) | Self::Ibus(_) => Ok(FocusToken::unfocused()),
             Self::Wayland(sink) => sink.focus_token().map_err(|error| error.to_string()),
         }
     }
@@ -94,6 +97,7 @@ impl DictationSink for DaemonSink {
                 .commit_text_if_focused(text, focus, Duration::from_millis(300))
                 .map(|_| ())
                 .map_err(|error| error.to_string()),
+            Self::Ibus(sink) => sink.deliver(text).map_err(|error| error.to_string()),
         }
     }
 }
@@ -186,6 +190,9 @@ fn make_sink(choice: SinkChoice) -> Result<DaemonSink, String> {
         SinkChoice::Wayland => WaylandTextDelivery::connect()
             .map(DaemonSink::Wayland)
             .map_err(|error| format!("Wayland text delivery is unavailable: {error}")),
+        SinkChoice::Ibus => IbusTextDelivery::connect()
+            .map(DaemonSink::Ibus)
+            .map_err(|error| format!("IBus text delivery is unavailable: {error}")),
     }
 }
 

@@ -20,6 +20,7 @@ clap.workspace = true
 odeyoh-asr.workspace = true
 odeyoh-audio.workspace = true
 odeyoh-core.workspace = true
+odeyoh-ibus.workspace = true
 odeyoh-input.workspace = true
 odeyoh-models.workspace = true
 odeyoh-text.workspace = true

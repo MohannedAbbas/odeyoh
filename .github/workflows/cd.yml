@@ -74,7 +74,7 @@ jobs:
 
       - name: Verify crate packaging manifests
         run: |
-          for crate in odeyoh-core odeyoh-models odeyoh-audio odeyoh-eval odeyoh-text odeyoh-asr odeyoh-input odeyohd odeyoh-cli; do
+          for crate in odeyoh-core odeyoh-models odeyoh-audio odeyoh-eval odeyoh-text odeyoh-asr odeyoh-input odeyoh-ibus odeyohd odeyoh-cli; do
             echo "::group::cargo package --list -p ${crate}"
             cargo package --list --locked -p "${crate}" > /dev/null
             echo "::endgroup::"

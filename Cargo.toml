@@ -8,6 +8,7 @@ members = [
     "odeyoh-text",
     "odeyoh-eval",
     "odeyoh-input",
+    "odeyoh-ibus",
     "odeyohd",
     "odeyoh-cli",
 ]
@@ -15,7 +16,7 @@ members = [
 [workspace.package]
 version = "0.2.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.87"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/MohannedAbbas/odeyoh"
 
@@ -27,6 +28,7 @@ odeyoh-models = { path = "odeyoh-models", version = "0.2.0" }
 odeyoh-text = { path = "odeyoh-text", version = "0.2.0" }
 odeyoh-eval = { path = "odeyoh-eval", version = "0.2.0" }
 odeyoh-input = { path = "odeyoh-input", version = "0.2.0" }
+odeyoh-ibus = { path = "odeyoh-ibus", version = "0.2.0" }
 odeyohd = { path = "odeyohd", version = "0.2.0" }
 
 clap = { version = "4.5", features = ["derive"] }
@@ -50,6 +52,8 @@ ureq = "3.6"
 wayland-client = "0.31"
 wayland-protocols-misc = { version = "0.3.12", default-features = false }
 whisper-rs = "0.16"
+# Latest patched zbus 5.x (RUSTSEC-2026-0724/0740/0741/0752); needs Rust 1.87.
+zbus = "5.19.3"
 
 [profile.release]
 lto = "thin"

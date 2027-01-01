@@ -4,6 +4,9 @@ fn run_without_wayland(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_odeyoh"))
         .env_remove("ODEYOH_MODEL_DIR")
         .env_remove("ODEYOH_MODEL_CACHE")
+        .env_remove("IBUS_ADDRESS")
+        .env("XDG_CONFIG_HOME", "/nonexistent-odeyoh-test-config")
+        .env("HOME", "/nonexistent-odeyoh-test-home")
         .env("WAYLAND_DISPLAY", "odeyoh-definitely-not-a-wayland-socket")
         .args(args)
         .output()
@@ -41,6 +44,39 @@ fn deliver_via_virtual_keyboard_reports_a_wayland_connection_failure() {
     let error = stderr(&output);
     assert!(error.contains("Wayland"), "{error}");
     assert!(error.contains("failed to connect"), "{error}");
+}
+
+#[test]
+fn deliver_via_ibus_reports_actionable_failure_when_ibus_is_unavailable() {
+    let output = run_without_wayland(&["deliver", "--text", "hola", "--method", "ibus"]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let error = stderr(&output);
+    assert!(error.contains("IBus"), "{error}");
+    assert!(error.contains("ibus-daemon"), "{error}");
+}
+
+#[test]
+fn listen_with_ibus_sink_fails_before_opening_the_microphone_when_ibus_is_unavailable() {
+    let output = run_without_wayland(&[
+        "listen",
+        "--lang",
+        "es",
+        "--engine",
+        "fake",
+        "--fake-transcript",
+        "hola",
+        "--sink",
+        "ibus",
+        "--once",
+    ]);
+
+    assert_eq!(output.status.code(), Some(1));
+    let error = stderr(&output);
+    assert!(error.contains("IBus"), "{error}");
+    assert!(error.contains("ibus-daemon"), "{error}");
+    assert!(!error.contains("listening on"), "{error}");
 }
 
 #[test]

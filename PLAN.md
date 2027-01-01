@@ -48,6 +48,7 @@ odeyoh/
   odeyoh-text/               # English/Spanish text pipeline, vocabularies
   odeyoh-eval/               # WER/CER + evaluation helpers
   odeyoh-input/              # sinks + Wayland IM / virtual-keyboard delivery
+  odeyoh-ibus/               # IBus D-Bus engine/component delivery backend
   odeyohd/                   # resident daemon + Unix control socket
   odeyoh-cli/                # `odeyoh` binary + daemon control client
   .github/workflows/ci.yml   # T0/T1 checks
@@ -97,7 +98,9 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] Local install tooling: `Makefile` (`install`, `uninstall`, `status`, `logs`) + `scripts/install-local.sh`; one-go release build, binary/unit install, model-cache handling, optional Parakeet download, foreground-daemon shutdown, service enable/restart and readiness check. Verified with isolated install/uninstall and a real `make install` on COSMIC. `WHISPER=1` preflights libclang (auto-detects standard LLVM paths, otherwise prints distro hints).
 - [x] CI hardening: split fast tests into explicit unit (`--lib --bins`) and integration (`--test '*'`) steps; added Trivy filesystem scan job (`vuln,misconfig,secret`, HIGH/CRITICAL, ignore-unfixed, exit 1 on findings) alongside RustSec audit.
 - [x] Version bump to 0.2.0 across `[workspace.package]` and `[workspace.dependencies]`; added `workspace_dependency_versions_match_the_workspace_version` in `odeyoh-cli/tests/publish_order.rs`, release notes/CHANGELOG and README/PUBLISHING docs updated.
-- [ ] Next: after merge, tag `v0.2.0` and publish the GitHub Release to run CD (publishes updated crates and `odeyohd` for the first time), then IBus/Fcitx/portal backends for GNOME/KDE, coverage/semver gates, reference app.
+- [x] v0.2.0 tagged and released; CD published all nine crates including `odeyohd` at 0.2.0.
+- [x] IBus backend (`odeyoh-ibus`, pure Rust `zbus`, clean-room protocol): IBus private-bus address discovery (env/XDG config, display preference, percent-decoded sockets), `IBusComponent`/`IBusEngineDesc`/`IBusText` GVariant encoding, `Factory`/`Engine` objects with focus and content-type state, connect/register, per-delivery switch → `CommitText` → previous-engine restore (also on commit failure). Wired into `odeyoh deliver --method ibus|auto`, `listen --sink ibus`, `odeyohd --sink ibus`; publish order/docs/CI package lists include `odeyoh-ibus`. Verified with isolated `ibus-daemon` + synthetic focused input context (`scripts/tests/ibus-live.sh`): component/engine accepted, real `CommitText` forwarded to the focused context, previous engine restored after two consecutive deliveries. Real GNOME/KDE desktop field validation and IBus focus/secure-field guards remain pending.
+- [ ] Next: Fcitx5 backend, portal/RemoteDesktop fallback for GNOME/KDE, then coverage/semver gates and reference app.
 - [ ] Docs.rs/publish dry-run, semver/coverage gates, T2 nightly workflow.
 
 ---

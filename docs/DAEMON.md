@@ -38,6 +38,26 @@ do not want the default socket:
 `--sink stdout` prints finalized transcripts instead of inserting them, which is
 handy for debugging the daemon without a focused text field.
 
+### GNOME / IBus
+
+On GNOME (or any desktop running IBus), start the daemon with the IBus sink:
+
+```sh
+./target/debug/odeyohd --lang en --sink ibus
+```
+
+This registers the `odeyoh-stt` IBus engine on the session's private IBus bus
+and, for each final transcript, switches to it, emits `CommitText`, and restores
+your previous input engine. The IBus backend is verified against an isolated
+`ibus-daemon` with a synthetic focused input context:
+
+```sh
+./scripts/tests/ibus-live.sh
+```
+
+Real GNOME/KDE desktop field validation is still pending; `odeyoh deliver
+--method ibus --text "hola"` is a quick manual smoke test on a live session.
+
 ## One-command local install (`make install`)
 
 From the repository root:

@@ -5,6 +5,29 @@ use odeyohd::{Command as DaemonCommand, State, send_command};
 use tempfile::TempDir;
 
 #[test]
+fn daemon_binary_with_ibus_sink_reports_unavailable_ibus() {
+    let output = Command::new(env!("CARGO_BIN_EXE_odeyohd"))
+        .env_remove("IBUS_ADDRESS")
+        .env("XDG_CONFIG_HOME", "/nonexistent-odeyoh-test-config")
+        .env("HOME", "/nonexistent-odeyoh-test-home")
+        .args([
+            "--engine",
+            "fake",
+            "--fake-transcript",
+            "hola",
+            "--sink",
+            "ibus",
+        ])
+        .output()
+        .expect("run odeyohd");
+
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("IBus"), "{stderr}");
+    assert!(stderr.contains("ibus-daemon"), "{stderr}");
+}
+
+#[test]
 fn daemon_binary_binds_answers_status_and_shuts_down() {
     let dir = TempDir::new().unwrap();
     let socket = dir.path().join("odeyohd.sock");
