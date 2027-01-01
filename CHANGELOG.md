@@ -88,7 +88,9 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   Verified fresh install, checksum verification, and real Whisper
   transcription without `--model`.
 - Local one-command install: `Makefile` targets `install`, `uninstall`,
-  `status`, `logs` wrapping `scripts/install-local.sh`. `make install` builds
+  `status`, `logs` wrapping `scripts/install-local.sh`. `--whisper` now
+  preflights libclang (auto-detects common `/usr/lib/llvm-*/lib` paths) and
+  prints distro-specific install hints instead of failing inside bindgen. `make install` builds
   release binaries, installs `odeyohd`/`odeyoh` to `~/.local/bin`, installs the
   systemd user unit, preserves or writes the model-cache env file, downloads
   Parakeet when missing, stops a foreground daemon holding the socket, enables
