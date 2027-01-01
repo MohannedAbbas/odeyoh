@@ -6,7 +6,9 @@ use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use odeyoh_asr::ParakeetEngine;
-use odeyoh_audio::load_wav;
+use odeyoh_audio::{
+    Segmenter, SegmenterConfig, canonicalize_pcm, list_input_devices, load_wav, start_input,
+};
 use odeyoh_core::{
     AsrEngine, AsrError, Language, SinkError, TextSink, Transcript, TranscriptionRequest,
 };
@@ -28,6 +30,10 @@ enum Command {
     Transcribe(TranscribeArgs),
     /// Evaluate fixtures against predictions or a local Parakeet model
     Report(ReportArgs),
+    /// Dictate from the microphone: segment speech, transcribe and print text
+    Listen(ListenArgs),
+    /// List audio input devices
+    Devices,
 }
 
 #[derive(Debug, Args)]
@@ -79,6 +85,37 @@ struct ReportArgs {
     json: bool,
 }
 
+#[derive(Debug, Args)]
+struct ListenArgs {
+    /// Language hint: en or es
+    #[arg(long, default_value = "en")]
+    lang: Language,
+
+    /// ASR engine to use
+    #[arg(long, value_enum, default_value_t = EngineChoice::Auto)]
+    engine: EngineChoice,
+
+    /// Directory containing a Parakeet int8 ONNX model (or set ODEYOH_MODEL_DIR)
+    #[arg(long)]
+    model: Option<PathBuf>,
+
+    /// Development/test only: transcript to return with --engine fake
+    #[arg(long)]
+    fake_transcript: Option<String>,
+
+    /// Convert spoken punctuation commands such as "comma" or "punto"
+    #[arg(long)]
+    spoken_punctuation: bool,
+
+    /// Stop after the first finalized utterance and exit
+    #[arg(long)]
+    once: bool,
+
+    /// Input device id from `odeyoh devices` (default: system default input)
+    #[arg(long)]
+    device: Option<String>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum EngineChoice {
     /// Use Parakeet when a model directory is configured
@@ -109,6 +146,9 @@ enum CliError {
 
     #[error("{0} fixture(s) failed evaluation thresholds")]
     ReportFailed(usize),
+
+    #[error("audio error: {0}")]
+    AudioRuntime(String),
 
     #[error(transparent)]
     Asr(#[from] AsrError),
@@ -191,6 +231,8 @@ fn run(cli: Cli) -> Result<(), CliError> {
     match cli.command {
         Command::Transcribe(args) => transcribe(args),
         Command::Report(args) => report(args),
+        Command::Listen(args) => listen(args),
+        Command::Devices => devices(),
     }
 }
 
@@ -372,18 +414,27 @@ fn format_report_line(fixture: &Fixture, verdict: &FixtureVerdict) -> String {
 }
 
 fn build_engine(args: &TranscribeArgs) -> Result<Box<dyn AsrEngine>, CliError> {
-    match args.engine {
+    make_engine(
+        args.engine,
+        args.model.clone(),
+        args.fake_transcript.clone(),
+    )
+}
+
+fn make_engine(
+    engine: EngineChoice,
+    model: Option<PathBuf>,
+    fake_transcript: Option<String>,
+) -> Result<Box<dyn AsrEngine>, CliError> {
+    match engine {
         EngineChoice::Fake => {
-            let transcript = args.fake_transcript.clone().ok_or_else(|| {
+            let transcript = fake_transcript.ok_or_else(|| {
                 CliError::Config("--engine fake requires --fake-transcript <TEXT>".to_owned())
             })?;
             Ok(Box::new(FakeEngine { transcript }))
         }
         EngineChoice::Parakeet | EngineChoice::Auto => {
-            let model_dir = args
-                .model
-                .clone()
-                .or_else(|| env::var_os("ODEYOH_MODEL_DIR").map(PathBuf::from));
+            let model_dir = model.or_else(|| env::var_os("ODEYOH_MODEL_DIR").map(PathBuf::from));
 
             let Some(model_dir) = model_dir else {
                 return Err(CliError::Config(
@@ -394,5 +445,425 @@ fn build_engine(args: &TranscribeArgs) -> Result<Box<dyn AsrEngine>, CliError> {
 
             Ok(Box::new(ParakeetEngine::load(model_dir)?))
         }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct ListenOptions {
+    language: Language,
+    spoken_punctuation: bool,
+}
+
+struct ListenProcessor<'a> {
+    segmenter: Segmenter,
+    engine: &'a mut dyn AsrEngine,
+    sink: &'a mut dyn TextSink,
+    options: ListenOptions,
+    stop_after: Option<usize>,
+    delivered: usize,
+}
+
+impl<'a> ListenProcessor<'a> {
+    fn new(
+        sample_rate: u32,
+        config: SegmenterConfig,
+        engine: &'a mut dyn AsrEngine,
+        sink: &'a mut dyn TextSink,
+        options: ListenOptions,
+        stop_after: Option<usize>,
+    ) -> Result<Self, CliError> {
+        let segmenter = Segmenter::new(sample_rate, config).map_err(audio_runtime)?;
+        Ok(Self {
+            segmenter,
+            engine,
+            sink,
+            options,
+            stop_after,
+            delivered: 0,
+        })
+    }
+
+    fn is_done(&self) -> bool {
+        self.stop_after.is_some_and(|limit| self.delivered >= limit)
+    }
+
+    fn push(&mut self, mono: &[f32]) -> Result<usize, CliError> {
+        if self.is_done() {
+            return Ok(0);
+        }
+
+        let segments = self.segmenter.push(mono);
+        let mut delivered = 0;
+        for segment in segments {
+            if self.is_done() {
+                break;
+            }
+            self.handle_segment(segment)?;
+            delivered += 1;
+        }
+        Ok(delivered)
+    }
+
+    fn flush(&mut self) -> Result<usize, CliError> {
+        if self.is_done() {
+            return Ok(0);
+        }
+        let Some(segment) = self.segmenter.flush() else {
+            return Ok(0);
+        };
+        self.handle_segment(segment)?;
+        Ok(1)
+    }
+
+    fn handle_segment(&mut self, segment: odeyoh_core::PcmAudio) -> Result<(), CliError> {
+        let canonical =
+            canonicalize_pcm(segment.samples(), segment.sample_rate(), 1).map_err(audio_runtime)?;
+        let request = TranscriptionRequest::new(canonical, self.options.language);
+        let transcript = self.engine.transcribe(&request)?;
+        let text = TextPipeline::new().process(
+            transcript.text(),
+            self.options.language,
+            &TextOptions {
+                spoken_punctuation: self.options.spoken_punctuation,
+            },
+        );
+        self.sink.deliver(&text)?;
+        self.delivered += 1;
+        Ok(())
+    }
+}
+
+fn audio_runtime(error: odeyoh_audio::AudioError) -> CliError {
+    CliError::AudioRuntime(error.to_string())
+}
+
+fn listen(args: ListenArgs) -> Result<(), CliError> {
+    let mut engine = make_engine(args.engine, args.model, args.fake_transcript)?;
+    let (capture, receiver) = start_input(args.device.as_deref()).map_err(audio_runtime)?;
+    let format = capture.format();
+    let mut sink = odeyoh_input::stdout();
+    let options = ListenOptions {
+        language: args.lang,
+        spoken_punctuation: args.spoken_punctuation,
+    };
+    let stop_after = args.once.then_some(1);
+
+    let mut processor = ListenProcessor::new(
+        format.sample_rate,
+        SegmenterConfig::default(),
+        &mut *engine,
+        &mut sink,
+        options,
+        stop_after,
+    )?;
+
+    eprintln!(
+        "listening on {} Hz, {} channel(s); {}",
+        format.sample_rate,
+        format.channels,
+        if args.once {
+            "will stop after one utterance"
+        } else {
+            "press Ctrl-C to stop"
+        }
+    );
+
+    while let Ok(chunk) = receiver.recv() {
+        processor.push(&chunk)?;
+        if processor.is_done() {
+            break;
+        }
+    }
+    processor.flush()?;
+
+    Ok(())
+}
+
+fn devices() -> Result<(), CliError> {
+    let devices = list_input_devices().map_err(audio_runtime)?;
+    if devices.is_empty() {
+        return Err(CliError::Config("no input devices found".to_owned()));
+    }
+
+    let lines = devices
+        .iter()
+        .map(|device| {
+            format!(
+                "{} {} {}",
+                if device.is_default { "*" } else { " " },
+                device.id,
+                device.name
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    let mut sink = odeyoh_input::stdout();
+    sink.deliver(&lines)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::f32::consts::TAU;
+
+    use super::*;
+    use odeyoh_audio::SegmenterConfig;
+    use odeyoh_core::{
+        AsrEngine, AsrError, PcmAudio, SinkError, TextSink, Transcript, TranscriptionRequest,
+    };
+
+    struct RecordingEngine {
+        reply: String,
+        requests: Vec<TranscriptionRequest>,
+    }
+
+    impl AsrEngine for RecordingEngine {
+        fn name(&self) -> &str {
+            "recording"
+        }
+
+        fn transcribe(&mut self, request: &TranscriptionRequest) -> Result<Transcript, AsrError> {
+            self.requests.push(request.clone());
+            Ok(Transcript::new(
+                self.reply.clone(),
+                Some(request.language()),
+            ))
+        }
+    }
+
+    #[derive(Default)]
+    struct RecordingSink {
+        delivered: Vec<String>,
+    }
+
+    impl TextSink for RecordingSink {
+        fn deliver(&mut self, text: &str) -> Result<(), SinkError> {
+            self.delivered.push(text.to_owned());
+            Ok(())
+        }
+    }
+
+    fn config() -> SegmenterConfig {
+        SegmenterConfig {
+            frame_ms: 20,
+            pre_roll_ms: 100,
+            start_threshold: 0.05,
+            end_threshold: 0.02,
+            min_speech_ms: 100,
+            min_silence_ms: 200,
+            max_segment_ms: 2_000,
+        }
+    }
+
+    fn sine(sample_rate: u32, ms: u32, amplitude: f32) -> Vec<f32> {
+        let count = (sample_rate as u64 * ms as u64 / 1_000) as usize;
+        (0..count)
+            .map(|i| {
+                let t = i as f32 / sample_rate as f32;
+                (t * 440.0 * TAU).sin() * amplitude
+            })
+            .collect()
+    }
+
+    fn silence(sample_rate: u32, ms: u32) -> Vec<f32> {
+        vec![0.0; (sample_rate as u64 * ms as u64 / 1_000) as usize]
+    }
+
+    fn join(parts: &[Vec<f32>]) -> Vec<f32> {
+        parts.iter().flatten().copied().collect()
+    }
+
+    fn options(language: Language) -> ListenOptions {
+        ListenOptions {
+            language,
+            spoken_punctuation: false,
+        }
+    }
+
+    #[test]
+    fn listen_processor_segments_audio_and_delivers_processed_text() {
+        let mut engine = RecordingEngine {
+            reply: "hola mundo signo de interrogación".to_owned(),
+            requests: Vec::new(),
+        };
+        let mut sink = RecordingSink::default();
+        let mut processor = ListenProcessor::new(
+            16_000,
+            config(),
+            &mut engine,
+            &mut sink,
+            ListenOptions {
+                language: Language::Spanish,
+                spoken_punctuation: true,
+            },
+            None,
+        )
+        .unwrap();
+
+        let input = join(&[
+            silence(16_000, 300),
+            sine(16_000, 300, 0.5),
+            silence(16_000, 300),
+        ]);
+        for chunk in input.chunks(160) {
+            processor.push(chunk).unwrap();
+        }
+        processor.flush().unwrap();
+
+        assert_eq!(processor.delivered, 1);
+        assert_eq!(sink.delivered, vec!["¿hola mundo?"]);
+        assert_eq!(engine.requests.len(), 1);
+        assert_eq!(engine.requests[0].language(), Language::Spanish);
+        assert_eq!(engine.requests[0].audio().sample_rate(), 16_000);
+        assert!(!engine.requests[0].audio().is_empty());
+    }
+
+    #[test]
+    fn listen_processor_once_stops_after_the_first_utterance() {
+        let mut engine = RecordingEngine {
+            reply: "hello".to_owned(),
+            requests: Vec::new(),
+        };
+        let mut sink = RecordingSink::default();
+        let mut processor = ListenProcessor::new(
+            16_000,
+            config(),
+            &mut engine,
+            &mut sink,
+            options(Language::English),
+            Some(1),
+        )
+        .unwrap();
+
+        let two_bursts = join(&[
+            silence(16_000, 300),
+            sine(16_000, 300, 0.5),
+            silence(16_000, 300),
+            sine(16_000, 300, 0.5),
+            silence(16_000, 300),
+        ]);
+        processor.push(&two_bursts).unwrap();
+        assert!(processor.is_done());
+        assert_eq!(processor.delivered, 1);
+
+        // Further pushes and flush do nothing once the requested count is reached.
+        processor.push(&two_bursts).unwrap();
+        processor.flush().unwrap();
+        assert_eq!(processor.delivered, 1);
+        drop(processor);
+
+        assert_eq!(engine.requests.len(), 1);
+        assert_eq!(sink.delivered, vec!["hello"]);
+    }
+
+    #[test]
+    fn listen_processor_flushes_speech_without_trailing_silence() {
+        let mut engine = RecordingEngine {
+            reply: "adiós".to_owned(),
+            requests: Vec::new(),
+        };
+        let mut sink = RecordingSink::default();
+        let mut processor = ListenProcessor::new(
+            16_000,
+            config(),
+            &mut engine,
+            &mut sink,
+            options(Language::Spanish),
+            None,
+        )
+        .unwrap();
+
+        let input = join(&[silence(16_000, 300), sine(16_000, 300, 0.5)]);
+        assert_eq!(processor.push(&input).unwrap(), 0);
+        assert_eq!(processor.delivered, 0);
+
+        assert_eq!(processor.flush().unwrap(), 1);
+        assert_eq!(sink.delivered, vec!["adiós"]);
+        assert_eq!(engine.requests.len(), 1);
+    }
+
+    #[test]
+    fn listen_processor_resamples_a_48k_capture_to_16k_before_asr() {
+        let mut engine = RecordingEngine {
+            reply: "hola".to_owned(),
+            requests: Vec::new(),
+        };
+        let mut sink = RecordingSink::default();
+        let mut processor = ListenProcessor::new(
+            48_000,
+            config(),
+            &mut engine,
+            &mut sink,
+            options(Language::Spanish),
+            None,
+        )
+        .unwrap();
+
+        let input = join(&[
+            silence(48_000, 300),
+            sine(48_000, 300, 0.5),
+            silence(48_000, 300),
+        ]);
+        processor.push(&input).unwrap();
+        processor.flush().unwrap();
+
+        assert_eq!(engine.requests.len(), 1);
+        let audio = engine.requests[0].audio();
+        assert_eq!(audio.sample_rate(), 16_000);
+        assert_eq!(audio.samples().len(), 6_400);
+    }
+
+    #[test]
+    fn listen_processor_ignores_silence() {
+        let mut engine = RecordingEngine {
+            reply: "never".to_owned(),
+            requests: Vec::new(),
+        };
+        let mut sink = RecordingSink::default();
+        let mut processor = ListenProcessor::new(
+            16_000,
+            config(),
+            &mut engine,
+            &mut sink,
+            options(Language::English),
+            None,
+        )
+        .unwrap();
+
+        processor.push(&silence(16_000, 1_000)).unwrap();
+        processor.flush().unwrap();
+
+        assert_eq!(processor.delivered, 0);
+        assert!(engine.requests.is_empty());
+        assert!(sink.delivered.is_empty());
+    }
+
+    #[test]
+    fn listen_processor_uses_pcm_audio_type_from_core() {
+        // Compile-time check that the processor's canonical audio is the shared core type.
+        fn assert_pcm(_: &PcmAudio) {}
+        let mut engine = RecordingEngine {
+            reply: "x".to_owned(),
+            requests: Vec::new(),
+        };
+        let mut sink = RecordingSink::default();
+        let mut processor = ListenProcessor::new(
+            16_000,
+            config(),
+            &mut engine,
+            &mut sink,
+            options(Language::English),
+            None,
+        )
+        .unwrap();
+        processor
+            .push(&join(&[
+                silence(16_000, 200),
+                sine(16_000, 200, 0.5),
+                silence(16_000, 300),
+            ]))
+            .unwrap();
+        assert_pcm(engine.requests[0].audio());
     }
 }

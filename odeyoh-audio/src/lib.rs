@@ -24,6 +24,15 @@ use rubato::{
 };
 use thiserror::Error;
 
+mod capture;
+mod segment;
+
+pub use capture::{
+    CaptureFormat, CaptureHandle, InputDeviceInfo, list_input_devices, start_default_input,
+    start_input,
+};
+pub use segment::{Segmenter, SegmenterConfig};
+
 /// Sample rate required by every ASR engine in the first milestone.
 pub const TARGET_SAMPLE_RATE: u32 = 16_000;
 
@@ -50,6 +59,12 @@ pub enum AudioError {
 
     #[error("resampling failed: {0}")]
     Resample(String),
+
+    #[error("invalid segmenter configuration: {0}")]
+    InvalidConfig(String),
+
+    #[error("audio capture failed: {0}")]
+    Capture(String),
 }
 
 /// Load a WAV file from disk and canonicalize it to 16 kHz mono audio.
@@ -97,27 +112,33 @@ fn decode_reader<R: Read>(reader: R) -> Result<PcmAudio, AudioError> {
     canonicalize_pcm(&samples, spec.sample_rate, spec.channels)
 }
 
+/// Downmix interleaved samples to mono by averaging each frame's channels.
+///
+/// A trailing partial frame, if any, is ignored.
+pub fn downmix_interleaved(samples: &[f32], channels: u16) -> Result<Vec<f32>, AudioError> {
+    if channels == 0 {
+        return Err(AudioError::InvalidChannels(0));
+    }
+
+    let channel_count = usize::from(channels);
+    let mut mono = Vec::with_capacity(samples.len() / channel_count);
+    for frame in samples.chunks_exact(channel_count) {
+        let sum: f32 = frame.iter().copied().sum();
+        mono.push(sum / channel_count as f32);
+    }
+    Ok(mono)
+}
+
 /// Downmix interleaved samples to mono and resample to [`TARGET_SAMPLE_RATE`].
 pub fn canonicalize_pcm(
     samples: &[f32],
     sample_rate: u32,
     channels: u16,
 ) -> Result<PcmAudio, AudioError> {
-    if channels == 0 {
-        return Err(AudioError::InvalidChannels(0));
-    }
-
     // Validate the rate and samples even when the input is already canonical.
     let _ = PcmAudio::new(sample_rate, Vec::new())?;
 
-    let channel_count = usize::from(channels);
-    let frame_count = samples.len() / channel_count;
-
-    let mut mono = Vec::with_capacity(frame_count);
-    for frame in samples.chunks_exact(channel_count) {
-        let sum: f32 = frame.iter().copied().sum();
-        mono.push(sum / channel_count as f32);
-    }
+    let mono = downmix_interleaved(samples, channels)?;
 
     let resampled = if sample_rate == TARGET_SAMPLE_RATE {
         mono

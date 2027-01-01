@@ -8,6 +8,7 @@ description = "WAV decoding and canonical 16 kHz mono audio for odeyoh"
 repository.workspace = true
 
 [dependencies]
+cpal.workspace = true
 hound.workspace = true
 odeyoh-core.workspace = true
 rubato.workspace = true

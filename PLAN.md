@@ -65,8 +65,11 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] `odeyoh-cli`: `transcribe` with fake and Parakeet engines, plain/JSON output.
 - [x] `odeyoh report`: PASS/FAIL report over `fixtures/manifest.toml` from predictions JSON or real Parakeet; JSON output and exit code 1 on failure.
 - [x] Real Parakeet baseline (2026-12-31): WER 0.0 / CER 0.0 on both checked-in fixtures; English 241–268 ms, Spanish 112–116 ms inference on the dev machine.
-- [ ] Microphone capture, pre-roll, VAD/endpointing (`odeyoh listen`).
+- [x] Pre-roll, VAD/endpointing and max-length segmentation (`odeyoh_audio::Segmenter`), tested with synthetic bursts, hysteresis, chunked streaming and flush.
+- [x] Microphone capture via CPAL (`list_input_devices`, `start_input`, `CaptureHandle`) and `odeyoh listen` / `odeyoh devices`; loop covered by synthetic-audio tests + recording engine.
+- [ ] Manual live-microphone check of `odeyoh listen --once` with Parakeet (user hardware; `odeyoh devices` works and sees ALSA/PipeWire devices).
 - [ ] Whisper adapter, model downloader/checksums, weights cache manager.
+- [ ] Next engineering slice: `--once` Ctrl-C cleanup/live mic validation, then model cache manager + downloader (so users do not pass `--model`).
 - [ ] Docs.rs/publish dry-run, semver/coverage gates, T2 nightly workflow.
 
 ---

@@ -2,7 +2,9 @@ use std::f32::consts::TAU;
 use std::io::Cursor;
 use std::path::PathBuf;
 
-use odeyoh_audio::{AudioError, TARGET_SAMPLE_RATE, canonicalize_pcm, decode_wav, load_wav};
+use odeyoh_audio::{
+    AudioError, TARGET_SAMPLE_RATE, canonicalize_pcm, decode_wav, downmix_interleaved, load_wav,
+};
 
 fn fixture(relative: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -118,6 +120,22 @@ fn canonicalize_pcm_downmixes_and_resamples() {
     let audio = canonicalize_pcm(&input, 48_000, 1).unwrap();
     assert_eq!(audio.sample_rate(), TARGET_SAMPLE_RATE);
     assert!((audio.samples().len() as isize - 16_000).abs() <= 64);
+}
+
+#[test]
+fn downmixes_interleaved_f32_samples_and_rejects_zero_channels() {
+    assert_eq!(
+        downmix_interleaved(&[0.8, 0.4, -0.8, -0.4, 0.2, 0.2], 2).unwrap(),
+        vec![0.6, -0.6, 0.2]
+    );
+    assert_eq!(
+        downmix_interleaved(&[0.1, 0.2, 0.3], 1).unwrap(),
+        vec![0.1, 0.2, 0.3]
+    );
+    assert!(matches!(
+        downmix_interleaved(&[0.1, 0.2], 0),
+        Err(AudioError::InvalidChannels(0))
+    ));
 }
 
 #[test]

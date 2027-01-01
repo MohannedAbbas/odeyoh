@@ -9,16 +9,22 @@ will change as external consumers appear.
 ## What works now
 
 - Decode PCM/float WAV files and canonicalize them to 16 kHz mono (`odeyoh-audio`).
+- Capture from the microphone with CPAL, downmix to mono and resample segments
+  to 16 kHz; list input devices (`odeyoh-audio`).
+- Stream audio through an energy VAD / endpointer with pre-roll and hysteresis
+  (`odeyoh-audio::Segmenter`).
 - Transcribe with NVIDIA Parakeet TDT 0.6B v3 int8 through ONNX Runtime
   (`odeyoh-asr`, feature `parakeet`), or with a deterministic fake engine for tests.
 - Deterministic English/Spanish text processing: spacing cleanup, optional
   spoken punctuation, Spanish `¿`/`¡` openers, user vocabulary (`odeyoh-text`).
 - WER/CER evaluation helpers and fixture manifest checking (`odeyoh-eval`).
 - Stdout/file-style sinks (`odeyoh-input`); desktop delivery is future work.
-- A CLI over all of the above (`odeyoh transcribe <file.wav>`, `odeyoh report`).
+- A CLI over all of the above: `odeyoh transcribe`, `odeyoh report`,
+  `odeyoh listen` and `odeyoh devices`.
 
-Not yet: microphone capture, VAD, daemon, IBus/Fcitx/portal/wlroots adapters,
-GTK settings app, model downloader, Whisper adapter, streaming.
+Not yet: daemon, IBus/Fcitx/portal/wlroots adapters, GTK settings app, model
+downloader, Whisper adapter, true streaming pre-edit. The `listen` path has
+fast tests with synthetic audio; a live-microphone check is still manual.
 
 ## Workspace layout
 
@@ -67,6 +73,22 @@ cargo run -p odeyoh-cli -- report --manifest fixtures/manifest.toml \
   --model /path/to/parakeet-tdt-0.6b-v3-int8
 # PASS en_jfk WER=0.0000 CER=0.0000
 # PASS es_lingualibre_buen_entendedor WER=0.0000 CER=0.0000
+```
+
+Live dictation from the default microphone (prints one transcript per
+finalized utterance; use `--once` to exit after the first, or Ctrl-C to stop):
+
+```sh
+# list input devices
+cargo run -p odeyoh-cli -- devices
+
+# real Parakeet, stop after one utterance
+cargo run -p odeyoh-cli -- listen --lang en \
+  --model /path/to/parakeet-tdt-0.6b-v3-int8 --once
+
+# pipeline check without a model or real speech (fake engine)
+cargo run -p odeyoh-cli -- listen --lang es --engine fake \
+  --fake-transcript "hola mundo" --once
 ```
 
 Offline evaluation from a predictions JSON object (fixture id → hypothesis):

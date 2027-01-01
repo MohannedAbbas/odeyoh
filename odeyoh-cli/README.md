@@ -8,7 +8,35 @@ odeyoh transcribe <WAV> [--lang en|es] [--engine auto|parakeet|fake]
                   [--spoken-punctuation] [--json]
 ```
 
+## Listen and devices
+
+```text
+odeyoh devices
+odeyoh listen [--lang en|es] [--engine auto|parakeet|fake] [--model <DIR>]
+              [--fake-transcript <TEXT>] [--spoken-punctuation] [--once]
+              [--device <ID>]
+```
+
+`listen` opens the system default input (or `--device` from `odeyoh devices`),
+downmixes to mono, runs the energy VAD/endpointer with 300 ms pre-roll, resamples
+each finalized utterance to canonical 16 kHz mono, transcribes it and writes the
+processed text to stdout. `--once` exits after the first utterance; otherwise
+Ctrl-C stops the process. Status and stream errors go to stderr so stdout stays
+clean for pipelines.
+
+The capture + segmentation + transcription loop is covered by fast tests with
+synthetic audio and a recording engine; a live microphone check is manual.
+
 Examples:
+
+```sh
+# list input devices (the default is marked with *)
+cargo run -p odeyoh-cli -- devices
+
+# live dictation, stop after one utterance
+cargo run -p odeyoh-cli -- listen --lang es \
+  --model /path/to/parakeet-tdt-0.6b-v3-int8 --once
+```
 
 ```sh
 # pipeline test without a model

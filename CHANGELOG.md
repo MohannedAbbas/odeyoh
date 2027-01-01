@@ -14,6 +14,12 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   `TextSink`, and `ScriptedAsrEngine` behind `test-util`.
 - `odeyoh-audio`: WAV decode (PCM16/24/32, float32), stereo downmix, sinc
   resampling to canonical 16 kHz mono.
+- `odeyoh-audio::Segmenter`: energy VAD/endpointer with pre-roll, hysteresis,
+  minimum speech duration, trailing-silence finalization, max-length splitting
+  and flush-at-end-of-stream.
+- `odeyoh-audio` capture: CPAL input enumeration (`list_input_devices`) and
+  default/named input capture (`start_input`) with downmix callback,
+  `downmix_interleaved`, and `CaptureHandle`/`CaptureFormat`.
 - `odeyoh-asr`: `ParakeetEngine` adapter (int8 ONNX via `transcribe-rs`) with
   model/threshold tests and a real-model test gated by `ODEYOH_MODEL_CACHE`.
 - `odeyoh-text`: English/Spanish deterministic pipeline, spoken punctuation,
@@ -26,6 +32,10 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 - `odeyoh report`: evaluates all manifest fixtures with `--predictions <JSON>`
   or real Parakeet (`--model`), prints PASS/FAIL lines or JSON, and exits 1 on
   any threshold/key-term failure.
+- `odeyoh listen`: captures the microphone, segments speech with pre-roll/VAD,
+  resamples each utterance to 16 kHz mono, transcribes and prints processed
+  text; `--once` stops after one utterance. `odeyoh devices` lists input
+  devices. Loop tested with synthetic chunks + recording engine.
 - WAV fixtures with provenance in `fixtures/manifest.toml`: English JFK clip
   (public domain) and Spanish Lingua Libre clip (CC0-1.0, 48 kHz resample case).
 - TDD-style SDLC in `AGENTS.md` and `PLAN.md`; T0/T1 CI workflow and audit job.

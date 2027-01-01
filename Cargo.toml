@@ -26,6 +26,7 @@ odeyoh-eval = { path = "odeyoh-eval", version = "0.1.0" }
 odeyoh-input = { path = "odeyoh-input", version = "0.1.0" }
 
 clap = { version = "4.5", features = ["derive"] }
+cpal = "0.18.2"
 hound = "3.5"
 ort = { version = "=2.0.0-rc.12", default-features = false }
 regex = "1.12"
