@@ -13,6 +13,8 @@ fn fixture_manifest() -> PathBuf {
 
 fn run(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_odeyoh"))
+        .env_remove("ODEYOH_MODEL_DIR")
+        .env_remove("ODEYOH_MODEL_CACHE")
         .args(args)
         .output()
         .expect("run odeyoh binary")

@@ -43,7 +43,8 @@ odeyoh/
   fixtures/                  # WAV fixtures + manifest.toml
   odeyoh-core/               # types, traits, contracts (no I/O)
   odeyoh-audio/              # WAV decode, canonical 16 kHz mono, resampling
-  odeyoh-asr/                # engine facade + fake + feature-gated Parakeet
+  odeyoh-asr/                # engine facade + feature-gated Parakeet
+  odeyoh-models/             # catalog, cache, checksums, downloader/installer
   odeyoh-text/               # English/Spanish text pipeline, vocabularies
   odeyoh-eval/               # WER/CER + evaluation helpers
   odeyoh-input/              # sink/delivery contract, simple sinks first
@@ -67,9 +68,11 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] Real Parakeet baseline (2026-12-31): WER 0.0 / CER 0.0 on both checked-in fixtures; English 241–268 ms, Spanish 112–116 ms inference on the dev machine.
 - [x] Pre-roll, VAD/endpointing and max-length segmentation (`odeyoh_audio::Segmenter`), tested with synthetic bursts, hysteresis, chunked streaming and flush.
 - [x] Microphone capture via CPAL (`list_input_devices`, `start_input`, `CaptureHandle`) and `odeyoh listen` / `odeyoh devices`; loop covered by synthetic-audio tests + recording engine.
-- [ ] Manual live-microphone check of `odeyoh listen --once` with Parakeet (user hardware; `odeyoh devices` works and sees ALSA/PipeWire devices).
-- [ ] Whisper adapter, model downloader/checksums, weights cache manager.
-- [ ] Next engineering slice: `--once` Ctrl-C cleanup/live mic validation, then model cache manager + downloader (so users do not pass `--model`).
+- [x] Manual live-microphone check (2026-12-31, user): 48 kHz stereo capture; English ("Checking, checking, one two...") and Spanish ("Buenos días..." / "Uno, dos, tres") transcribed accurately by real Parakeet; user confirmed results.
+- [x] `odeyoh-models`: curated Parakeet catalog, pinned archive/file SHA-256 + sizes, safe tar.gz extraction, atomic staging, cache resolution (`ODEYOH_MODEL_CACHE` → `XDG_CACHE_HOME` → `HOME`), download progress, idempotent install, verify; fresh real download tested.
+- [x] CLI `odeyoh models list|install|verify|path`; auto-discovery of the cached Parakeet model in `transcribe`, `report`, `listen`; `--model` / `ODEYOH_MODEL_DIR` overrides.
+- [ ] Next engineering slice: graceful Ctrl-C flush for continuous `odeyoh listen`, then Whisper adapter (feature-gated) and model-cache test workflow (T2 nightly).
+- [ ] Then: T2 nightly workflow, coverage/semver gates, publish dry-run, daemon + desktop input layer.
 - [ ] Docs.rs/publish dry-run, semver/coverage gates, T2 nightly workflow.
 
 ---

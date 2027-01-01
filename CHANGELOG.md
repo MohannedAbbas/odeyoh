@@ -20,6 +20,14 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 - `odeyoh-audio` capture: CPAL input enumeration (`list_input_devices`) and
   default/named input capture (`start_input`) with downmix callback,
   `downmix_interleaved`, and `CaptureHandle`/`CaptureFormat`.
+- `odeyoh-models`: curated catalog (`find_model("parakeet")`), pinned archive
+  and per-file SHA-256/size verification, cache resolution
+  (`ODEYOH_MODEL_CACHE` → `XDG_CACHE_HOME` → `HOME`), streaming download with
+  progress, safe tar.gz extraction (rejects symlinks and traversal), atomic
+  staging install, idempotent reinstall, and `ModelStore::verify`.
+- CLI `odeyoh models list|install|verify|path`; `transcribe`, `report` and
+  `listen` auto-discover the cached Parakeet model, with `--model` /
+  `ODEYOH_MODEL_DIR` still overriding.
 - `odeyoh-asr`: `ParakeetEngine` adapter (int8 ONNX via `transcribe-rs`) with
   model/threshold tests and a real-model test gated by `ODEYOH_MODEL_CACHE`.
 - `odeyoh-text`: English/Spanish deterministic pipeline, spoken punctuation,
@@ -44,4 +52,9 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 
 - Fast suite passes without models, network, microphone or sleeps.
 - Real Parakeet TDT 0.6B v3 int8 run on 2026-12-31: WER 0.0 / CER 0.0 on both
-  fixtures; 268 ms (English) and 112 ms (Spanish) inference on the dev machine.
+  fixtures; ~241–268 ms (English) and ~112–116 ms (Spanish) inference on the dev
+  machine.
+- Fresh `odeyoh models install parakeet` download on 2026-12-31: archive and all
+  files verified, followed by successful auto-discovered transcription.
+- Manual live microphone check (user-confirmed, 2026-12-31): 48 kHz stereo
+  capture, English and Spanish dictated with real Parakeet, both accurate.

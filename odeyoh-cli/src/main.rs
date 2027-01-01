@@ -13,6 +13,7 @@ use odeyoh_core::{
     AsrEngine, AsrError, Language, SinkError, TextSink, Transcript, TranscriptionRequest,
 };
 use odeyoh_eval::{Fixture, FixtureManifest, FixtureVerdict, ManifestError, Metrics};
+use odeyoh_models::{InstallPhase, ModelError, ModelStore, catalog, find_model};
 use odeyoh_text::{TextOptions, TextPipeline};
 use serde::Serialize;
 use thiserror::Error;
@@ -34,6 +35,38 @@ enum Command {
     Listen(ListenArgs),
     /// List audio input devices
     Devices,
+    /// Manage locally cached ASR models
+    Models(ModelsArgs),
+}
+
+#[derive(Debug, Args)]
+struct ModelsArgs {
+    #[command(subcommand)]
+    command: ModelsCommand,
+}
+
+#[derive(Debug, Subcommand)]
+enum ModelsCommand {
+    /// List curated models and whether each is installed
+    List,
+    /// Download, verify and install a model
+    Install {
+        /// Model id or alias (default: parakeet)
+        #[arg(default_value = "parakeet")]
+        model: String,
+    },
+    /// Verify the files of an installed model
+    Verify {
+        /// Model id or alias (default: parakeet)
+        #[arg(default_value = "parakeet")]
+        model: String,
+    },
+    /// Print the cache directory for a model
+    Path {
+        /// Model id or alias (default: parakeet)
+        #[arg(default_value = "parakeet")]
+        model: String,
+    },
 }
 
 #[derive(Debug, Args)]
@@ -151,6 +184,9 @@ enum CliError {
     AudioRuntime(String),
 
     #[error(transparent)]
+    Models(#[from] ModelError),
+
+    #[error(transparent)]
     Asr(#[from] AsrError),
 
     #[error(transparent)]
@@ -233,6 +269,7 @@ fn run(cli: Cli) -> Result<(), CliError> {
         Command::Report(args) => report(args),
         Command::Listen(args) => listen(args),
         Command::Devices => devices(),
+        Command::Models(args) => models(args),
     }
 }
 
@@ -308,17 +345,7 @@ fn report(args: ReportArgs) -> Result<(), CliError> {
 
         ("predictions".to_owned(), predictions)
     } else {
-        let model_dir = args
-            .model
-            .clone()
-            .or_else(|| env::var_os("ODEYOH_MODEL_DIR").map(PathBuf::from))
-            .ok_or_else(|| {
-                CliError::Config(
-                    "report needs either --predictions <FILE> or a Parakeet model: pass --model <DIR> or set ODEYOH_MODEL_DIR"
-                        .to_owned(),
-                )
-            })?;
-
+        let model_dir = resolve_model_dir(args.model.clone(), " or pass --predictions <FILE>")?;
         let mut engine = ParakeetEngine::load(model_dir)?;
         let engine_name = engine.name().to_owned();
         let mut hypotheses = BTreeMap::new();
@@ -434,17 +461,104 @@ fn make_engine(
             Ok(Box::new(FakeEngine { transcript }))
         }
         EngineChoice::Parakeet | EngineChoice::Auto => {
-            let model_dir = model.or_else(|| env::var_os("ODEYOH_MODEL_DIR").map(PathBuf::from));
-
-            let Some(model_dir) = model_dir else {
-                return Err(CliError::Config(
-                    "no model directory configured: pass --model <DIR> or set ODEYOH_MODEL_DIR (or use --engine fake for pipeline tests)"
-                        .to_owned(),
-                ));
-            };
-
+            let model_dir = resolve_model_dir(model, "")?;
             Ok(Box::new(ParakeetEngine::load(model_dir)?))
         }
+    }
+}
+
+fn resolve_model_dir(explicit: Option<PathBuf>, extra_hint: &str) -> Result<PathBuf, CliError> {
+    if let Some(dir) = explicit {
+        return Ok(dir);
+    }
+    if let Some(dir) = env::var_os("ODEYOH_MODEL_DIR").filter(|value| !value.is_empty()) {
+        return Ok(PathBuf::from(dir));
+    }
+
+    let spec = find_model("parakeet")?;
+    let store = ModelStore::from_env()?;
+    store.installed_model_dir(&spec).ok_or_else(|| {
+        CliError::Config(format!(
+            "model `{}` is not installed in `{}`; run `odeyoh models install parakeet` or pass --model <DIR> (or set ODEYOH_MODEL_DIR){extra_hint}",
+            spec.id,
+            store.root().display()
+        ))
+    })
+}
+
+fn models(args: ModelsArgs) -> Result<(), CliError> {
+    let store = ModelStore::from_env()?;
+    let mut sink = odeyoh_input::stdout();
+
+    match args.command {
+        ModelsCommand::List => {
+            let lines = catalog()
+                .iter()
+                .map(|spec| {
+                    let status = if store.installed_model_dir(spec).is_some() {
+                        "installed"
+                    } else {
+                        "not installed"
+                    };
+                    format!(
+                        "{}  {}  alias=parakeet  license={}  download={:.0} MB  on-disk={:.0} MB  {}",
+                        spec.id,
+                        status,
+                        spec.license,
+                        spec.archive_size as f64 / 1_000_000.0,
+                        spec.installed_size() as f64 / 1_000_000.0,
+                        spec.name
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            sink.deliver(&lines)?;
+        }
+        ModelsCommand::Install { model } => {
+            let spec = find_model(&model)?;
+            let mut last_phase = None;
+            let mut last_decile = None;
+            let installed = store.install(&spec, &mut |progress| {
+                if last_phase != Some(progress.phase) {
+                    eprintln!("{}...", phase_label(progress.phase));
+                    last_phase = Some(progress.phase);
+                    last_decile = None;
+                }
+                if progress.phase == InstallPhase::Downloading && progress.bytes_total > 0 {
+                    let decile = progress.bytes_done.saturating_mul(10) / progress.bytes_total;
+                    if last_decile != Some(decile) && decile < 10 {
+                        eprintln!("  {}%", decile * 10);
+                        last_decile = Some(decile);
+                    }
+                }
+            })?;
+            sink.deliver(&format!("installed {} at {}", spec.id, installed.display()))?;
+        }
+        ModelsCommand::Verify { model } => {
+            let spec = find_model(&model)?;
+            store.verify(&spec)?;
+            sink.deliver(&format!(
+                "OK {} at {}",
+                spec.id,
+                store.model_dir(&spec).display()
+            ))?;
+        }
+        ModelsCommand::Path { model } => {
+            let spec = find_model(&model)?;
+            sink.deliver(&store.model_dir(&spec).display().to_string())?;
+        }
+    }
+
+    Ok(())
+}
+
+fn phase_label(phase: InstallPhase) -> &'static str {
+    match phase {
+        InstallPhase::AlreadyInstalled => "already installed",
+        InstallPhase::Downloading => "downloading",
+        InstallPhase::VerifyingArchive => "verifying archive",
+        InstallPhase::Extracting => "extracting",
+        InstallPhase::VerifyingFiles => "verifying model files",
     }
 }
 

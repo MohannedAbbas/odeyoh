@@ -18,6 +18,7 @@ odeyoh-audio.workspace = true
 odeyoh-core.workspace = true
 odeyoh-eval.workspace = true
 odeyoh-input.workspace = true
+odeyoh-models.workspace = true
 odeyoh-text.workspace = true
 serde.workspace = true
 serde_json.workspace = true

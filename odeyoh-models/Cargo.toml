@@ -1,0 +1,16 @@
+[package]
+name = "odeyoh-models"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Model catalog, checksum verification, cache and installer for odeyoh"
+repository.workspace = true
+
+[dependencies]
+flate2.workspace = true
+sha2.workspace = true
+tar.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+ureq.workspace = true

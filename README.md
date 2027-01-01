@@ -18,13 +18,17 @@ will change as external consumers appear.
 - Deterministic English/Spanish text processing: spacing cleanup, optional
   spoken punctuation, Spanish `¿`/`¡` openers, user vocabulary (`odeyoh-text`).
 - WER/CER evaluation helpers and fixture manifest checking (`odeyoh-eval`).
+- Pinned model catalog, cache, checksum verification and installer
+  (`odeyoh-models`); Parakeet installs with `odeyoh models install parakeet`
+  and is then auto-discovered by `transcribe`, `report` and `listen`.
 - Stdout/file-style sinks (`odeyoh-input`); desktop delivery is future work.
 - A CLI over all of the above: `odeyoh transcribe`, `odeyoh report`,
-  `odeyoh listen` and `odeyoh devices`.
+  `odeyoh listen`, `odeyoh devices` and `odeyoh models`.
 
-Not yet: daemon, IBus/Fcitx/portal/wlroots adapters, GTK settings app, model
-downloader, Whisper adapter, true streaming pre-edit. The `listen` path has
-fast tests with synthetic audio; a live-microphone check is still manual.
+Not yet: daemon, IBus/Fcitx/portal/wlroots adapters, GTK settings app,
+Whisper adapter, true streaming pre-edit, graceful Ctrl-C flush in continuous
+`listen`. A live-microphone check passed on 2026-12-31 (48 kHz stereo, English
+and Spanish with real Parakeet).
 
 ## Workspace layout
 
@@ -35,6 +39,7 @@ Each crate lives in its own top-level subfolder:
 | `odeyoh-core/` | `odeyoh-core` | Shared types, traits and contracts. No I/O. |
 | `odeyoh-audio/` | `odeyoh-audio` | WAV decode, downmix, resample to 16 kHz mono. |
 | `odeyoh-asr/` | `odeyoh-asr` | ASR engine adapters (Parakeet). |
+| `odeyoh-models/` | `odeyoh-models` | Model catalog, cache, checksums and installer. |
 | `odeyoh-text/` | `odeyoh-text` | English/Spanish text pipeline and vocabulary. |
 | `odeyoh-eval/` | `odeyoh-eval` | WER/CER metrics. |
 | `odeyoh-input/` | `odeyoh-input` | Text sinks; future delivery backends. |
@@ -59,18 +64,29 @@ cargo run -p odeyoh-cli -- transcribe fixtures/audio/es/lingualibre_buen_entende
 # ¿hola mundo?
 ```
 
-Real local Parakeet transcription (model files are not bundled):
+Install the real Parakeet model once (478 MB download, verified against pinned
+SHA-256, cached under `$ODEYOH_MODEL_CACHE` or `~/.cache/odeyoh/models`):
+
+```sh
+cargo run -p odeyoh-cli -- models install parakeet
+cargo run -p odeyoh-cli -- models list
+cargo run -p odeyoh-cli -- models verify parakeet
+```
+
+Real local Parakeet transcription (auto-discovers the cached model):
 
 ```sh
 cargo run -p odeyoh-cli -- transcribe fixtures/audio/en/jfk.wav \
-  --lang en --engine parakeet --model /path/to/parakeet-tdt-0.6b-v3-int8 --json
+  --lang en --engine parakeet --json
+# or with a direct directory:
+cargo run -p odeyoh-cli -- transcribe fixtures/audio/en/jfk.wav \
+  --lang en --engine parakeet --model /path/to/parakeet-tdt-0.6b-v3-int8
 ```
 
 Evaluate all fixtures with real Parakeet against the manifest ceilings:
 
 ```sh
-cargo run -p odeyoh-cli -- report --manifest fixtures/manifest.toml \
-  --model /path/to/parakeet-tdt-0.6b-v3-int8
+cargo run -p odeyoh-cli -- report --manifest fixtures/manifest.toml
 # PASS en_jfk WER=0.0000 CER=0.0000
 # PASS es_lingualibre_buen_entendedor WER=0.0000 CER=0.0000
 ```
@@ -82,9 +98,8 @@ finalized utterance; use `--once` to exit after the first, or Ctrl-C to stop):
 # list input devices
 cargo run -p odeyoh-cli -- devices
 
-# real Parakeet, stop after one utterance
-cargo run -p odeyoh-cli -- listen --lang en \
-  --model /path/to/parakeet-tdt-0.6b-v3-int8 --once
+# real Parakeet, stop after one utterance (uses the cached model)
+cargo run -p odeyoh-cli -- listen --lang en --once
 
 # pipeline check without a model or real speech (fake engine)
 cargo run -p odeyoh-cli -- listen --lang es --engine fake \

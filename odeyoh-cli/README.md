@@ -8,6 +8,33 @@ odeyoh transcribe <WAV> [--lang en|es] [--engine auto|parakeet|fake]
                   [--spoken-punctuation] [--json]
 ```
 
+## Models
+
+```text
+odeyoh models list
+odeyoh models install [parakeet]
+odeyoh models verify [parakeet]
+odeyoh models path [parakeet]
+```
+
+`models install parakeet` downloads the pinned Parakeet archive (478 MB),
+verifies its SHA-256, extracts in a staging directory, verifies each model file
+and atomically installs it under the cache root. The cache root is
+`ODEYOH_MODEL_CACHE`, else `$XDG_CACHE_HOME/odeyoh/models`, else
+`~/.cache/odeyoh/models`.
+
+`transcribe`, `report` and `listen` auto-discover the cached model when
+`--engine` is `auto`/`parakeet` and `--model` is omitted. A direct model
+directory can still be supplied with `--model <DIR>` or `ODEYOH_MODEL_DIR`; this
+takes precedence over the cache. Explicit `--model` directories are not
+checksum-verified on load.
+
+```sh
+cargo run -p odeyoh-cli -- models install parakeet
+cargo run -p odeyoh-cli -- models verify parakeet
+cargo run -p odeyoh-cli -- transcribe ../fixtures/audio/en/jfk.wav --lang en --engine parakeet
+```
+
 ## Listen and devices
 
 ```text
@@ -25,7 +52,9 @@ Ctrl-C stops the process. Status and stream errors go to stderr so stdout stays
 clean for pipelines.
 
 The capture + segmentation + transcription loop is covered by fast tests with
-synthetic audio and a recording engine; a live microphone check is manual.
+synthetic audio and a recording engine. A live microphone check passed on
+2026-12-31 with 48 kHz stereo input: English and Spanish were transcribed
+accurately by real Parakeet.
 
 Examples:
 
@@ -33,9 +62,8 @@ Examples:
 # list input devices (the default is marked with *)
 cargo run -p odeyoh-cli -- devices
 
-# live dictation, stop after one utterance
-cargo run -p odeyoh-cli -- listen --lang es \
-  --model /path/to/parakeet-tdt-0.6b-v3-int8 --once
+# live dictation, stop after one utterance (uses the cached model)
+cargo run -p odeyoh-cli -- listen --lang es --once
 ```
 
 ```sh
