@@ -77,8 +77,9 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] Wayland text delivery backend (`odeyoh-input::WaylandInputMethod`) via `zwp_input_method_v2`: connection/registry binding, seat input method, activation wait, `commit_string` + `commit` with serial from `done` events, UTF-8-safe 4000-byte chunking, `TextSink` impl. `wayland_probe` connects on COSMIC and binds `zwp_input_method_manager_v2`.
 - [x] CLI `odeyoh deliver --text <TEXT> [--wait-ms N]` and `odeyoh listen --sink stdout|wayland`; error paths tested; `listen` fails before opening the mic if Wayland is unavailable.
 - [x] Manual local-Wayland check (2026-12-31, user, COSMIC): `odeyoh deliver --text "hola desde odeyoh"` printed `delivered` and inserted into the focused app; `odeyoh listen --lang en|es --once --sink wayland` ran three times (English and Spanish) and delivered transcripts into the focused text field.
-- [ ] Next engineering slice: virtual-keyboard fallback for clients without input-method-v2 (terminals and non-IME apps) on COSMIC/wlroots, then daemon (`odeyohd`) + hotkey/control socket and IBus/Fcitx/portal for GNOME/KDE.
-- [ ] Later: Whisper catalog/download entry, coverage/semver gates, reference app.
+- [x] Virtual-keyboard fallback (`WaylandVirtualKeyboard`): `zwp_virtual_keyboard_v1`, generated XKB keymaps (unit-tested ASCII/Latin-1/Unicode/control/limits), printable physical keycodes, 51-char batches, no external helper. `WaylandTextDelivery` prefers input-method-v2 then falls back; `deliver --method auto|input-method|virtual-keyboard`; `listen --sink wayland` auto-falls back. `wayland_probe` confirms COSMIC accepts a generated keymap (including `ñ`, `¿`, `😀`) without pressing keys.
+- [ ] **Manual virtual-keyboard check (next):** run `odeyoh deliver --text ... --method virtual-keyboard --wait-ms 5000`, focus a terminal/non-IME text area, confirm keys are typed (and `listen --sink wayland` inserts into a terminal).
+- [ ] Then: daemon (`odeyohd`) + hotkey/control socket, IBus/Fcitx/portal for GNOME/KDE, Whisper catalog/download entry, coverage/semver gates, reference app.
 - [ ] Docs.rs/publish dry-run, semver/coverage gates, T2 nightly workflow.
 
 ---

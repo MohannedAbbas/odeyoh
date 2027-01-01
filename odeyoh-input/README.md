@@ -34,11 +34,33 @@ input.commit_text("hola desde odeyoh", Duration::from_secs(5))?;
 `commit_text` waits for a focused Wayland text input to activate the input
 method (the compositor sends `activate` + `done`). This works on compositors
 exposing `zwp_input_method_manager_v2` (COSMIC, wlroots-family) and clients
-supporting the Wayland input-method protocol (text-input-v3). Terminals/apps
-without input-method support and GNOME/KDE are not covered yet; IBus/Fcitx,
-portal/libei and virtual-keyboard fallbacks are later slices.
+supporting the Wayland input-method protocol (text-input-v3).
 
-Diagnostic without typing anything:
+## Wayland: `zwp_virtual_keyboard_v1` fallback
+
+`WaylandVirtualKeyboard` covers terminals and clients that do not activate the
+input method. It generates a bounded XKB keymap for up to 51 characters
+(`build_keymap`; ASCII punctuation/letters, Latin-1 names such as `ñ`, `¿`, `é`,
+`¡`, and `UXXXX` Unicode keysyms for higher code points), uploads it to the
+virtual keyboard, and presses/releases printable physical keycodes. It is the
+same in-process approach as `wtype`, with no external helper, clipboard or
+synthetic modifier keys.
+
+- `chunk_text` splits long text for input-method commits (<=4000 UTF-8 bytes)
+  without splitting a code point.
+- `build_keymap` validates length/control characters and is unit-tested.
+- `set_keymap` uploads a keymap without pressing keys (used by the probe).
+- `wayland_probe` on COSMIC: input-method-v2 connects, virtual-keyboard-v1 is
+  available, and the generated keymap (including `ñ`, `¿`, `😀`) is accepted.
+
+`WaylandTextDelivery` combines both: use `zwp_input_method_v2` if it activates,
+otherwise type with the virtual keyboard. `TextSink::deliver` gives the input
+method a short 300 ms window before falling back.
+
+**Caveat:** keyboard-level input means a newline is Return (it executes a line
+in a terminal). GNOME/KDE (IBus/Fcitx/portal) remain later slices.
+
+Diagnostic without typing anything (it does upload a generated keymap):
 
 ```sh
 cargo run -p odeyoh-input --example wayland_probe

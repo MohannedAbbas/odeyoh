@@ -1,9 +1,11 @@
 #![forbid(unsafe_code)]
-//! Text sinks and, later, desktop delivery backends for `odeyoh`.
+//! Text sinks and desktop delivery backends for `odeyoh`.
 //!
-//! The first milestone provides deterministic stdout/file-style sinks only.
-//! Input-method, portal and wlroots backends will be added behind the same
-//! [`odeyoh_core::TextSink`] contract after the desktop target is chosen.
+//! - stdout/file-style sinks ([`WriterSink`], [`stdout`]);
+//! - native Wayland delivery ([`WaylandTextDelivery`]): `zwp_input_method_v2`
+//!   for IME-capable text inputs and a `zwp_virtual_keyboard_v1` + XKB fallback
+//!   for terminals and non-IME clients;
+//! - IBus/Fcitx/portal backends for GNOME/KDE are later slices.
 //!
 //! ```
 //! use odeyoh_core::TextSink;
@@ -13,14 +15,28 @@
 //! sink.deliver("hola").unwrap();
 //! assert_eq!(sink.into_inner(), b"hola\n");
 //! ```
+//!
+//! ```no_run
+//! use std::time::Duration;
+//! use odeyoh_input::WaylandTextDelivery;
+//!
+//! let mut delivery = WaylandTextDelivery::connect()?;
+//! delivery.commit_text("hola desde odeyoh", Duration::from_secs(5))?;
+//! # Ok::<(), odeyoh_input::InputError>(())
+//! ```
 
 use std::io::{self, Write};
 
 use odeyoh_core::{SinkError, TextSink};
 
+mod virtual_keyboard;
 mod wayland;
 
-pub use wayland::{InputError, MAX_COMMIT_BYTES, WaylandInputMethod, chunk_text};
+pub use virtual_keyboard::{MAX_KEYMAP_CHARS, WaylandVirtualKeyboard, build_keymap};
+pub use wayland::{
+    DeliveryMethod, InputError, MAX_COMMIT_BYTES, WaylandInputMethod, WaylandTextDelivery,
+    chunk_text,
+};
 
 /// Write delivered text to any [`Write`] implementation.
 #[derive(Debug)]

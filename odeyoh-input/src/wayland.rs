@@ -11,6 +11,8 @@ use wayland_protocols_misc::zwp_input_method_v2::client::zwp_input_method_v2::{
     self, ZwpInputMethodV2,
 };
 
+use crate::virtual_keyboard::WaylandVirtualKeyboard;
+
 /// Maximum UTF-8 payload in one `commit_string` request (protocol limit).
 pub const MAX_COMMIT_BYTES: usize = 4_000;
 
@@ -31,6 +33,15 @@ pub enum InputError {
 
     #[error("no active text input using the Wayland input method (waited {waited:?})")]
     NotActive { waited: Duration },
+
+    #[error("cannot build an empty virtual-keyboard keymap")]
+    EmptyKeymap,
+
+    #[error("too many characters for one virtual-keyboard keymap: {count} (maximum {max})")]
+    TooManyCharacters { count: usize, max: usize },
+
+    #[error("character {0:?} cannot be typed with the virtual keyboard")]
+    UnsupportedChar(char),
 }
 
 /// Split text into chunks of at most `max_bytes` UTF-8 bytes without ever
@@ -239,6 +250,112 @@ impl WaylandInputMethod {
 impl TextSink for WaylandInputMethod {
     fn deliver(&mut self, text: &str) -> Result<(), SinkError> {
         self.commit_text(text, Duration::from_secs(2))
+            .map_err(|error| SinkError::failed(error.to_string()))
+    }
+}
+
+/// Which Wayland delivery path actually inserted the text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeliveryMethod {
+    InputMethod,
+    VirtualKeyboard,
+}
+
+/// Automatic Wayland delivery: prefer `zwp_input_method_v2` (arbitrary
+/// Unicode, no key events), and fall back to `zwp_virtual_keyboard_v1` when no
+/// text input activates the input method (terminals, non-IME clients).
+///
+/// The virtual keyboard connection is created lazily on first fallback.
+pub struct WaylandTextDelivery {
+    input_method: Option<WaylandInputMethod>,
+    virtual_keyboard: Option<WaylandVirtualKeyboard>,
+}
+
+impl WaylandTextDelivery {
+    /// Connect using whichever Wayland protocol is available. If neither is
+    /// available, the input-method connection error is returned.
+    pub fn connect() -> Result<Self, InputError> {
+        match WaylandInputMethod::connect() {
+            Ok(input_method) => Ok(Self {
+                input_method: Some(input_method),
+                virtual_keyboard: None,
+            }),
+            Err(input_method_error) => match WaylandVirtualKeyboard::connect() {
+                Ok(virtual_keyboard) => Ok(Self {
+                    input_method: None,
+                    virtual_keyboard: Some(virtual_keyboard),
+                }),
+                Err(_) => Err(input_method_error),
+            },
+        }
+    }
+
+    /// Commit only through the input-method protocol. Fails with `NotActive`
+    /// if no compatible text input is focused.
+    pub fn commit_via_input_method(
+        &mut self,
+        text: &str,
+        wait: Duration,
+    ) -> Result<(), InputError> {
+        let input_method = self
+            .input_method
+            .as_mut()
+            .ok_or(InputError::Unsupported("zwp_input_method_manager_v2"))?;
+        input_method.commit_text(text, wait)
+    }
+
+    /// Type only through the virtual keyboard.
+    pub fn commit_via_virtual_keyboard(
+        &mut self,
+        text: &str,
+        key_delay: Duration,
+    ) -> Result<(), InputError> {
+        let virtual_keyboard = self.ensure_virtual_keyboard()?;
+        virtual_keyboard.type_text(text, key_delay)
+    }
+
+    /// Prefer the input method (waiting up to `wait` for activation), then
+    /// fall back to the virtual keyboard. Returns `Ok(None)` for empty text.
+    pub fn commit_text(
+        &mut self,
+        text: &str,
+        wait: Duration,
+    ) -> Result<Option<DeliveryMethod>, InputError> {
+        if text.is_empty() {
+            return Ok(None);
+        }
+
+        if let Some(input_method) = self.input_method.as_mut() {
+            match input_method.commit_text(text, wait) {
+                Ok(()) => return Ok(Some(DeliveryMethod::InputMethod)),
+                Err(InputError::NotActive { .. } | InputError::Unavailable) => {
+                    // No IME-aware text input is focused; use the virtual keyboard.
+                }
+                Err(error) => return Err(error),
+            }
+        }
+
+        self.commit_via_virtual_keyboard(text, Duration::from_millis(2))?;
+        Ok(Some(DeliveryMethod::VirtualKeyboard))
+    }
+
+    fn ensure_virtual_keyboard(&mut self) -> Result<&mut WaylandVirtualKeyboard, InputError> {
+        if self.virtual_keyboard.is_none() {
+            self.virtual_keyboard = Some(WaylandVirtualKeyboard::connect()?);
+        }
+        Ok(self
+            .virtual_keyboard
+            .as_mut()
+            .expect("virtual keyboard was just connected"))
+    }
+}
+
+impl TextSink for WaylandTextDelivery {
+    fn deliver(&mut self, text: &str) -> Result<(), SinkError> {
+        // At dictation time the user already focused the target. Give the
+        // input method a short chance to activate, then fall back quickly.
+        self.commit_text(text, Duration::from_millis(300))
+            .map(|_| ())
             .map_err(|error| SinkError::failed(error.to_string()))
     }
 }

@@ -19,7 +19,7 @@ use odeyoh_core::{
     AsrEngine, AsrError, Language, SinkError, TextSink, Transcript, TranscriptionRequest,
 };
 use odeyoh_eval::{Fixture, FixtureManifest, FixtureVerdict, ManifestError, Metrics};
-use odeyoh_input::WaylandInputMethod;
+use odeyoh_input::{InputError, WaylandInputMethod, WaylandTextDelivery, WaylandVirtualKeyboard};
 use odeyoh_models::{InstallPhase, ModelError, ModelStore, catalog, find_model};
 use odeyoh_text::{TextOptions, TextPipeline};
 use serde::Serialize;
@@ -57,6 +57,20 @@ struct DeliverArgs {
     /// How long to wait for an active Wayland text input, in milliseconds
     #[arg(long, default_value_t = 5_000)]
     wait_ms: u64,
+
+    /// Delivery path: auto prefers input-method-v2 and falls back to a virtual keyboard
+    #[arg(long, value_enum, default_value_t = DeliverMethod::Auto)]
+    method: DeliverMethod,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum DeliverMethod {
+    /// Try input-method-v2, then fall back to the virtual keyboard
+    Auto,
+    /// Only use zwp_input_method_v2 (text-input-v3 clients)
+    InputMethod,
+    /// Only use zwp_virtual_keyboard_v1 after waiting wait-ms for you to focus the target
+    VirtualKeyboard,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -779,7 +793,7 @@ fn run_capture_loop(
 
 enum OutputSink {
     Stdout(odeyoh_input::StdoutSink),
-    Wayland(WaylandInputMethod),
+    Wayland(WaylandTextDelivery),
 }
 
 impl TextSink for OutputSink {
@@ -794,7 +808,7 @@ impl TextSink for OutputSink {
 fn build_sink(choice: SinkChoice) -> Result<OutputSink, CliError> {
     match choice {
         SinkChoice::Stdout => Ok(OutputSink::Stdout(odeyoh_input::stdout())),
-        SinkChoice::Wayland => WaylandInputMethod::connect()
+        SinkChoice::Wayland => WaylandTextDelivery::connect()
             .map(OutputSink::Wayland)
             .map_err(|error| {
                 CliError::Config(format!("Wayland text delivery is unavailable: {error}"))
@@ -803,14 +817,34 @@ fn build_sink(choice: SinkChoice) -> Result<OutputSink, CliError> {
 }
 
 fn deliver(args: DeliverArgs) -> Result<(), CliError> {
-    let mut sink = build_sink(SinkChoice::Wayland)?;
-    let OutputSink::Wayland(wayland) = &mut sink else {
-        unreachable!("deliver always uses the Wayland sink");
-    };
+    let wait = Duration::from_millis(args.wait_ms);
+    let map_error = |error: InputError| CliError::Config(format!("text delivery failed: {error}"));
 
-    wayland
-        .commit_text(&args.text, Duration::from_millis(args.wait_ms))
-        .map_err(|error| CliError::Config(format!("text delivery failed: {error}")))?;
+    match args.method {
+        DeliverMethod::Auto => {
+            let mut delivery = WaylandTextDelivery::connect().map_err(|error| {
+                CliError::Config(format!("Wayland text delivery is unavailable: {error}"))
+            })?;
+            delivery.commit_text(&args.text, wait).map_err(map_error)?;
+        }
+        DeliverMethod::InputMethod => {
+            let mut delivery = WaylandInputMethod::connect().map_err(|error| {
+                CliError::Config(format!("Wayland text delivery is unavailable: {error}"))
+            })?;
+            delivery.commit_text(&args.text, wait).map_err(map_error)?;
+        }
+        DeliverMethod::VirtualKeyboard => {
+            let mut delivery = WaylandVirtualKeyboard::connect().map_err(|error| {
+                CliError::Config(format!("Wayland text delivery is unavailable: {error}"))
+            })?;
+            if !wait.is_zero() {
+                std::thread::sleep(wait);
+            }
+            delivery
+                .type_text(&args.text, Duration::from_millis(2))
+                .map_err(map_error)?;
+        }
+    }
 
     let mut stdout = odeyoh_input::stdout();
     stdout.deliver("delivered")?;

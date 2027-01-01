@@ -26,6 +26,24 @@ fn deliver_reports_a_wayland_connection_failure() {
 }
 
 #[test]
+fn deliver_via_virtual_keyboard_reports_a_wayland_connection_failure() {
+    let output = run_without_wayland(&[
+        "deliver",
+        "--text",
+        "hola",
+        "--method",
+        "virtual-keyboard",
+        "--wait-ms",
+        "0",
+    ]);
+
+    assert_eq!(output.status.code(), Some(1));
+    let error = stderr(&output);
+    assert!(error.contains("Wayland"), "{error}");
+    assert!(error.contains("failed to connect"), "{error}");
+}
+
+#[test]
 fn listen_with_wayland_sink_fails_before_opening_the_microphone_when_wayland_is_unavailable() {
     let output = run_without_wayland(&[
         "listen",

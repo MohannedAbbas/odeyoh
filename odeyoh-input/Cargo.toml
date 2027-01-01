@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 odeyoh-core.workspace = true
+tempfile.workspace = true
 thiserror.workspace = true
 wayland-client.workspace = true
 wayland-protocols-misc = { workspace = true, features = ["client"] }

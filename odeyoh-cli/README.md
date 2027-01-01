@@ -42,24 +42,32 @@ cargo run -p odeyoh-cli -- transcribe ../fixtures/audio/en/jfk.wav --lang en --e
 ## Deliver (Wayland input-method-v2)
 
 ```text
-odeyoh deliver --text <TEXT> [--wait-ms 5000]
+odeyoh deliver --text <TEXT> [--wait-ms 5000] [--method auto|input-method|virtual-keyboard]
 ```
 
-Connects to the Wayland display, binds `zwp_input_method_manager_v2`, waits up
-to `--wait-ms` for a focused text input to activate the input method, commits
-the UTF-8 text in <=4000-byte chunks, then prints `delivered`. On failure it
-exits 1 with the reason (for example, `no active text input using the Wayland
-input method`).
+- `auto` (default): connects to the Wayland display, waits up to `--wait-ms`
+  for a focused text input to activate `zwp_input_method_v2`; if none does, it
+  types the text with a virtual keyboard (`zwp_virtual_keyboard_v1`) into the
+  currently focused app.
+- `input-method`: only `zwp_input_method_v2`; fails if no IME-aware text input
+  is focused.
+- `virtual-keyboard`: waits `--wait-ms` so you can focus the target (which may
+  be a terminal or non-IME app), then types via generated XKB keymaps. No
+  external `wtype`/`ydotool` is used.
 
-A focused client must support the Wayland input-method protocol (text-input-v3)
-for the commit to apply. Terminals and apps without input-method support do not
-activate it. This backend targets compositors exposing
-`zwp_input_method_manager_v2` (COSMIC, wlroots-family); GNOME/KDE need IBus/
-Fcitx/portal backends later.
+On success it prints `delivered`; failures exit 1 with the reason. The
+virtual-keyboard path is keyboard-level input: newline sends Return, so in a
+terminal it executes a line. The input-method path targets compositors exposing
+`zwp_input_method_manager_v2` (COSMIC, wlroots-family); GNOME/KDE need
+IBus/Fcitx/portal later.
 
 ```sh
-# start this, then click into a compatible text field within 5 seconds
+# auto: click into an IME field (or any target) within 5 seconds
 cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" --wait-ms 5000
+
+# force the virtual-keyboard fallback: start this, then focus a terminal/text area
+cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" \
+  --method virtual-keyboard --wait-ms 5000
 ```
 
 ## Listen and devices
@@ -77,9 +85,10 @@ each finalized utterance to canonical 16 kHz mono, transcribes it and writes the
 processed text to stdout. `--once` exits after the first utterance; otherwise
 Ctrl-C triggers a graceful stop: the capture loop breaks, the in-progress
 utterance is flushed/transcribed, and the process exits 0. Status and stream
-errors go to stderr so stdout stays clean for pipelines. `--sink wayland` commits each finalized transcript into
-the focused Wayland text input via `odeyoh-input::WaylandInputMethod` instead
-of stdout (wait up to 2 s for activation at delivery time).
+errors go to stderr so stdout stays clean for pipelines. `--sink wayland` sends each finalized transcript through
+`odeyoh-input::WaylandTextDelivery` instead of stdout: input-method-v2 is tried
+first (300 ms wait for activation), then the virtual-keyboard fallback types
+into the focused app.
 
 The capture + segmentation + transcription loop is covered by fast tests with
 synthetic audio and a recording engine. A live microphone check passed on

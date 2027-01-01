@@ -44,6 +44,16 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 - CLI `odeyoh deliver --text <TEXT> [--wait-ms N]` and
   `odeyoh listen --sink stdout|wayland`. `listen --sink wayland` builds the sink
   before opening the microphone so unsupported Wayland sessions fail early.
+- Native Wayland virtual-keyboard fallback in `odeyoh-input`:
+  `WaylandVirtualKeyboard` over `zwp_virtual_keyboard_v1` with generated XKB
+  keymaps (`build_keymap`, up to 51 chars: ASCII names, Latin-1 names incl.
+  `ñ/¿/é/¡`, `UXXXX` Unicode keysyms), printable physical evdev codes and
+  press/release events; no external `wtype`/`ydotool`, no clipboard.
+- `WaylandTextDelivery`: prefers `zwp_input_method_v2`, falls back to the
+  virtual keyboard when no IME text input activates (300 ms window for sinks,
+  configurable wait for `deliver`). `--method auto|input-method|virtual-keyboard`
+  on `odeyoh deliver`. Safe `wayland_probe` example uploads a keymap without
+  pressing keys; COSMIC accepts it.
 - `odeyoh-asr`: `ParakeetEngine` adapter (int8 ONNX via `transcribe-rs`) with
   model/threshold tests and a real-model test gated by `ODEYOH_MODEL_CACHE`.
 - `odeyoh-text`: English/Spanish deterministic pipeline, spoken punctuation,

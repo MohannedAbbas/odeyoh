@@ -26,20 +26,23 @@ will change as external consumers appear.
   `ODEYOH_WHISPER_MODEL`.
 - Graceful Ctrl-C: continuous `listen` flushes the in-progress utterance before
   exiting.
-- **Native Wayland text delivery** through `zwp_input_method_v2`
-  (`odeyoh-input::WaylandInputMethod`): `odeyoh deliver` commits text into the
-  focused text input; `odeyoh listen --sink wayland` sends transcripts there
-  instead of stdout. Works on compositors exposing
-  `zwp_input_method_manager_v2` (COSMIC, wlroots-family).
+- **Native Wayland text delivery** (`odeyoh-input`):
+  - `WaylandInputMethod` via `zwp_input_method_v2` for IME-capable text inputs
+    (browser/GTK/Qt/COSMIC fields);
+  - `WaylandVirtualKeyboard` via `zwp_virtual_keyboard_v1` + generated XKB
+    keymaps as fallback for terminals and non-IME apps;
+  - `WaylandTextDelivery` tries the input method first and falls back to the
+    virtual keyboard. `odeyoh deliver` and `odeyoh listen --sink wayland` use
+    it.
 - Stdout/file-style sinks (`odeyoh-input`).
 - A CLI over all of the above: `odeyoh transcribe`, `odeyoh report`,
   `odeyoh listen`, `odeyoh deliver`, `odeyoh devices` and `odeyoh models`.
 
-Not yet: daemon, IBus/Fcitx/portal/GNOME/KDE backends, virtual-keyboard
-fallback for apps/terminals without input-method support, GTK settings app, a
-catalog/download entry for Whisper, true streaming pre-edit. A live-microphone
-check passed on 2026-12-31 (48 kHz stereo, English and Spanish with real
-Parakeet). A T2 nightly workflow runs real Parakeet and Whisper model tests.
+Not yet: daemon/hotkey, IBus/Fcitx/portal backends for GNOME/KDE, GTK settings
+app, a catalog/download entry for Whisper, true streaming pre-edit. A
+live-microphone check passed on 2026-12-31 (48 kHz stereo, English and Spanish
+with real Parakeet), and the input-method-v2 path was verified live on COSMIC.
+A T2 nightly workflow runs real Parakeet and Whisper model tests.
 
 ## Workspace layout
 
@@ -127,37 +130,53 @@ cargo run -p odeyoh-cli -- listen --lang es --engine fake \
 
 ## Wayland text delivery (COSMIC / wlroots)
 
-`odeyoh-input::WaylandInputMethod` binds `zwp_input_method_manager_v2`, waits
-for the compositor to activate it for a focused text input, and commits UTF-8
-text with `commit_string` + `commit` (in <=4000-byte UTF-8-safe chunks). No
-clipboard, no synthetic keystrokes, no external helper.
+Two native paths, chosen automatically by `WaylandTextDelivery`:
 
-Quick test (`deliver` waits up to 5 s for you to focus a compatible text field):
+1. **`zwp_input_method_v2`** — preferred for IME-capable text inputs
+   (browsers, GTK/Qt/COSMIC fields). Commits UTF-8 with
+   `commit_string` + `commit` in <=4000-byte chunks; no keys, no clipboard.
+2. **`zwp_virtual_keyboard_v1`** — fallback for terminals and clients that do
+   not activate the input method. Uploads a small generated XKB keymap per
+   batch of up to 51 characters and sends press/release events for printable
+   physical keycodes. No external `wtype`/`ydotool`; no clipboard.
+
+Quick tests (`deliver` waits up to 5 s for you to focus the target):
 
 ```sh
+# auto: input method if the target supports it, otherwise virtual keyboard after the wait
 cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" --wait-ms 5000
-# then click into a text field within 5 seconds; on success it prints: delivered
+
+# force the virtual keyboard: start this, then click into a terminal/text area within 5 s
+cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" \
+  --method virtual-keyboard --wait-ms 5000
+
+# force input-method-v2 only (fails rather than typing keys if unsupported)
+cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" --method input-method --wait-ms 5000
 ```
 
-Full dictation into the focused field:
+Full dictation into the focused field (works for IME fields and, via fallback,
+terminals/non-IME apps):
 
 ```sh
 # install/select a model as above, then:
 cargo run -p odeyoh-cli -- listen --lang es --once --sink wayland
-# click into a text field, speak one utterance, and wait for it to be inserted
+# focus the target, speak one utterance, and wait for it to be inserted
 ```
 
-Safe diagnostic without inserting text:
+`listen --sink wayland` gives the input method 300 ms to activate, then types
+via the virtual keyboard if needed.
+
+Safe diagnostic (never inserts text; also checks that COSMIC accepts the
+generated XKB keymap):
 
 ```sh
 cargo run -p odeyoh-input --example wayland_probe
 ```
 
-**Limit:** `zwp_input_method_v2` only delivers when the focused client supports
-the Wayland input-method protocol (text-input-v3, e.g. browsers, GTK/Qt text
-fields, COSMIC apps). Terminals and apps without input-method support do not
-activate it; GNOME/KDE (IBus/Fcitx/portal) and a virtual-keyboard fallback are
-later slices.
+**Limit:** the input-method path needs a client that supports text-input-v3;
+the virtual-keyboard path is keyboard-level input (newline sends Return, so in
+a terminal it executes a line). GNOME/KDE (IBus/Fcitx/portal) remain later
+slices.
 
 Offline evaluation from a predictions JSON object (fixture id → hypothesis):
 
