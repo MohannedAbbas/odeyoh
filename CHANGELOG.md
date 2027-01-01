@@ -87,6 +87,14 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   in `transcribe`/`listen`/`odeyohd` when `--engine whisper` is selected.
   Verified fresh install, checksum verification, and real Whisper
   transcription without `--model`.
+- Local one-command install: `Makefile` targets `install`, `uninstall`,
+  `status`, `logs` wrapping `scripts/install-local.sh`. `make install` builds
+  release binaries, installs `odeyohd`/`odeyoh` to `~/.local/bin`, installs the
+  systemd user unit, preserves or writes the model-cache env file, downloads
+  Parakeet when missing, stops a foreground daemon holding the socket, enables
+  and restarts the service, and waits for `odeyoh status`. Verified end-to-end
+  with `make install` on COSMIC; isolated install/uninstall paths tested with
+  `--skip-build --skip-model --no-start`.
 - Wayland text delivery backend in `odeyoh-input`: `WaylandInputMethod` using
   `zwp_input_method_v2` (`commit_string` + `commit`, serial from `done`
   events), UTF-8-safe 4000-byte chunking, activation wait with timeout, and
