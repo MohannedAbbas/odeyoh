@@ -545,10 +545,12 @@ dependencies = [
  "odeyoh-asr",
  "odeyoh-audio",
  "odeyoh-core",
+ "odeyoh-eval",
  "odeyoh-input",
  "odeyoh-text",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror",
 ]
 
@@ -564,6 +566,10 @@ dependencies = [
 name = "odeyoh-eval"
 version = "0.1.0"
 dependencies = [
+ "odeyoh-core",
+ "serde",
+ "thiserror",
+ "toml",
  "unicode-segmentation",
 ]
 

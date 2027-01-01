@@ -15,6 +15,23 @@ assert_eq!(metrics.reference_words, 3);
 assert!((metrics.wer - 1.0 / 3.0).abs() < 1e-12);
 ```
 
+It also parses and checks `fixtures/manifest.toml`:
+
+```rust,no_run
+use odeyoh_eval::FixtureManifest;
+
+let manifest = FixtureManifest::from_path("fixtures/manifest.toml")?;
+for fixture in &manifest.fixtures {
+    let verdict = fixture.evaluate("hypothesis text");
+    println!("{}: passed={} missing={:?}", fixture.id, verdict.passed, verdict.missing_key_terms);
+}
+# Ok::<(), odeyoh_eval::ManifestError>(())
+```
+
+`Fixture::evaluate` returns normalized WER/CER metrics, missing key terms and a
+`passed` flag computed from the fixture's `max_wer`, `max_cer` and `key_terms`.
+Manifest version 1 and unique fixture ids are validated on parse.
+
 ```sh
 cargo test -p odeyoh-eval
 ```

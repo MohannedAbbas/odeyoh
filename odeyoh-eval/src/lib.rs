@@ -18,10 +18,15 @@
 //! assert!((metrics.wer - 1.0 / 3.0).abs() < 1e-12);
 //! ```
 
+use serde::Serialize;
 use unicode_segmentation::UnicodeSegmentation;
 
+mod manifest;
+
+pub use manifest::{Fixture, FixtureManifest, FixtureVerdict, MANIFEST_VERSION, ManifestError};
+
 /// Metrics for one reference/hypothesis pair.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Metrics {
     /// Word error rate: word edit distance / reference word count.
     pub wer: f64,

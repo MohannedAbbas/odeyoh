@@ -18,10 +18,14 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   model/threshold tests and a real-model test gated by `ODEYOH_MODEL_CACHE`.
 - `odeyoh-text`: English/Spanish deterministic pipeline, spoken punctuation,
   Spanish `¿`/`¡` openers, vocabulary replacements.
-- `odeyoh-eval`: normalized WER/CER metrics.
+- `odeyoh-eval`: normalized WER/CER metrics, `FixtureManifest` TOML parsing
+  and `Fixture::evaluate` (thresholds + key-term checks).
 - `odeyoh-input`: `WriterSink`/stdout sinks; desktop delivery backends pending.
 - `odeyoh-cli`: `odeyoh transcribe <wav>` with fake and Parakeet engines,
   plain/JSON output, English/Spanish language parsing.
+- `odeyoh report`: evaluates all manifest fixtures with `--predictions <JSON>`
+  or real Parakeet (`--model`), prints PASS/FAIL lines or JSON, and exits 1 on
+  any threshold/key-term failure.
 - WAV fixtures with provenance in `fixtures/manifest.toml`: English JFK clip
   (public domain) and Spanish Lingua Libre clip (CC0-1.0, 48 kHz resample case).
 - TDD-style SDLC in `AGENTS.md` and `PLAN.md`; T0/T1 CI workflow and audit job.

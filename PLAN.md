@@ -60,12 +60,12 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] `odeyoh-audio`: WAV decode, stereo downmix, sinc resampling, 16 kHz mono canonicalization, real 16 kHz and 48 kHz fixtures.
 - [x] `odeyoh-asr`: `ParakeetEngine` (int8 ONNX via `transcribe-rs`), unit tests plus gated real-model threshold test.
 - [x] `odeyoh-text`: English/Spanish deterministic pipeline, spoken punctuation, `¿`/`¡` openers, vocabulary.
-- [x] `odeyoh-eval`: normalized WER/CER and fixture thresholds.
+- [x] `odeyoh-eval`: normalized WER/CER, manifest parsing and fixture threshold/key-term checks.
 - [x] `odeyoh-input`: `WriterSink`/stdout sinks.
 - [x] `odeyoh-cli`: `transcribe` with fake and Parakeet engines, plain/JSON output.
-- [x] Real Parakeet baseline (2026-12-31): WER 0.0 / CER 0.0 on both checked-in fixtures; English 268 ms, Spanish 112 ms inference on the dev machine.
+- [x] `odeyoh report`: PASS/FAIL report over `fixtures/manifest.toml` from predictions JSON or real Parakeet; JSON output and exit code 1 on failure.
+- [x] Real Parakeet baseline (2026-12-31): WER 0.0 / CER 0.0 on both checked-in fixtures; English 241–268 ms, Spanish 112–116 ms inference on the dev machine.
 - [ ] Microphone capture, pre-roll, VAD/endpointing (`odeyoh listen`).
-- [ ] `odeyoh-eval` CLI/report over `fixtures/manifest.toml`.
 - [ ] Whisper adapter, model downloader/checksums, weights cache manager.
 - [ ] Docs.rs/publish dry-run, semver/coverage gates, T2 nightly workflow.
 

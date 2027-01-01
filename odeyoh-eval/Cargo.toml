@@ -8,4 +8,8 @@ description = "WER, CER and evaluation helpers for odeyoh"
 repository.workspace = true
 
 [dependencies]
+odeyoh-core.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+toml.workspace = true
 unicode-segmentation.workspace = true

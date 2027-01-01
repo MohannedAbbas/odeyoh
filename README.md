@@ -13,9 +13,9 @@ will change as external consumers appear.
   (`odeyoh-asr`, feature `parakeet`), or with a deterministic fake engine for tests.
 - Deterministic English/Spanish text processing: spacing cleanup, optional
   spoken punctuation, Spanish `¿`/`¡` openers, user vocabulary (`odeyoh-text`).
-- WER/CER evaluation helpers (`odeyoh-eval`).
+- WER/CER evaluation helpers and fixture manifest checking (`odeyoh-eval`).
 - Stdout/file-style sinks (`odeyoh-input`); desktop delivery is future work.
-- A CLI over all of the above (`odeyoh transcribe <file.wav>`).
+- A CLI over all of the above (`odeyoh transcribe <file.wav>`, `odeyoh report`).
 
 Not yet: microphone capture, VAD, daemon, IBus/Fcitx/portal/wlroots adapters,
 GTK settings app, model downloader, Whisper adapter, streaming.
@@ -58,6 +58,22 @@ Real local Parakeet transcription (model files are not bundled):
 ```sh
 cargo run -p odeyoh-cli -- transcribe fixtures/audio/en/jfk.wav \
   --lang en --engine parakeet --model /path/to/parakeet-tdt-0.6b-v3-int8 --json
+```
+
+Evaluate all fixtures with real Parakeet against the manifest ceilings:
+
+```sh
+cargo run -p odeyoh-cli -- report --manifest fixtures/manifest.toml \
+  --model /path/to/parakeet-tdt-0.6b-v3-int8
+# PASS en_jfk WER=0.0000 CER=0.0000
+# PASS es_lingualibre_buen_entendedor WER=0.0000 CER=0.0000
+```
+
+Offline evaluation from a predictions JSON object (fixture id → hypothesis):
+
+```sh
+echo '{"en_jfk":"And so, my fellow Americans, ask not what your country can do for you. Ask what you can do for your country.","es_lingualibre_buen_entendedor":"A buen entendedor, pocas palabras bastan."}' > /tmp/preds.json
+cargo run -p odeyoh-cli -- report --manifest fixtures/manifest.toml --predictions /tmp/preds.json --json
 ```
 
 Model directory layout expected by `transcribe-rs`:
