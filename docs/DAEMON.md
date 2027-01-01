@@ -46,9 +46,11 @@ install -Dm755 target/release/odeyohd ~/.local/bin/odeyohd
 install -Dm755 target/release/odeyoh ~/.local/bin/odeyoh
 install -Dm644 contrib/systemd/odeyohd.service ~/.config/systemd/user/odeyohd.service
 
-# optional: point the service at a non-default model cache
+# optional: point the service at a non-default model cache.
+# Use a real absolute path and do not leave the value empty; if you use the
+# default ~/.cache/odeyoh/models cache, skip this file.
 mkdir -p ~/.config/odeyoh
-printf 'ODEYOH_MODEL_CACHE=%s\n' "$ODEYOH_MODEL_CACHE" > ~/.config/odeyoh/odeyohd.env
+printf 'ODEYOH_MODEL_CACHE=%s\n' "/tmp/opencode/models" > ~/.config/odeyoh/odeyohd.env
 
 systemctl --user daemon-reload
 systemctl --user enable --now odeyohd.service
