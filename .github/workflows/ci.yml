@@ -41,8 +41,11 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
-      - name: Fast tests (no models, no network, no microphone)
-        run: cargo test --workspace --all-features
+      - name: Unit tests (no models, no network, no microphone)
+        run: cargo test --workspace --all-features --lib --bins
+
+      - name: Integration tests (no models, no network, no microphone)
+        run: cargo test --workspace --all-features --test '*'
 
       - name: Doc tests
         run: cargo test --workspace --doc --all-features
@@ -79,3 +82,27 @@ jobs:
       - uses: rustsec/audit-check@v2.0.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+
+  trivy:
+    name: Trivy security scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+
+      - name: Scan repository for vulnerabilities, misconfigurations and secrets
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: 'true'
+          exit-code: '1'
+          format: table
+          skip-dirs: target,.git
+          cache-dir: /home/runner/.cache/trivy
