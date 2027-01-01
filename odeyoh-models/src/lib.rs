@@ -577,4 +577,32 @@ mod tests {
         assert!(!is_safe_relative(Path::new("/etc/passwd")));
         assert!(!is_safe_relative(Path::new(".")));
     }
+
+    #[test]
+    fn copy_and_hash_writes_all_bytes_and_reports_the_sha256() {
+        let mut input = std::io::Cursor::new(b"hello");
+        let mut output = Vec::new();
+        let mut seen_progress = Vec::new();
+        let (sha, bytes) =
+            copy_and_hash(&mut input, &mut output, |done| seen_progress.push(done)).unwrap();
+
+        assert_eq!(
+            sha,
+            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+        );
+        assert_eq!(bytes, 5);
+        assert_eq!(output, b"hello");
+        assert_eq!(seen_progress, vec![5]);
+    }
+
+    #[test]
+    fn sha256_file_hashes_disk_contents() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("sample.bin");
+        fs::write(&path, b"hello").unwrap();
+        assert_eq!(
+            sha256_file(&path).unwrap(),
+            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+        );
+    }
 }

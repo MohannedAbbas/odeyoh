@@ -248,3 +248,28 @@ fn rms(frame: &[f32]) -> f32 {
     let power = frame.iter().map(|sample| sample * sample).sum::<f32>() / frame.len() as f32;
     power.sqrt()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn millisecond_conversion_matches_common_sample_rates() {
+        assert_eq!(ms_to_samples(16_000, 20), 320);
+        assert_eq!(ms_to_samples(48_000, 20), 960);
+        assert_eq!(ms_to_samples(44_100, 20), 882);
+        assert_eq!(ms_to_samples(16_000, 0), 0);
+    }
+
+    #[test]
+    fn rms_handles_empty_silence_and_constant_signals() {
+        assert_eq!(rms(&[]), 0.0);
+        assert_eq!(rms(&[0.0, 0.0, 0.0, 0.0]), 0.0);
+        assert!((rms(&[0.5, 0.5, 0.5, 0.5]) - 0.5).abs() < 1e-6);
+        // A full-scale sine has RMS 1/sqrt(2).
+        let sine: Vec<f32> = (0..2_000)
+            .map(|i| (i as f32 / 2_000.0 * std::f32::consts::TAU).sin())
+            .collect();
+        assert!((rms(&sine) - 1.0 / 2.0_f32.sqrt()).abs() < 1e-3);
+    }
+}

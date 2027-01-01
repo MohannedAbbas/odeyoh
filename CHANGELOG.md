@@ -36,6 +36,19 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   `--model <FILE>` or `ODEYOH_WHISPER_MODEL`, gated real-model threshold tests.
 - T2 nightly GitHub Actions workflow for real Parakeet and Whisper tests, with
   model caching and pinned Whisper checksum.
+- Unit-test modules for previously only integration-tested internals:
+  language parsing, audio RMS/ms conversion and mono downmix, text
+  whitespace/spacing/openers/vocabulary edge cases, WER edit distance/error-rate
+  edges, and model archive hashing/file hashing.
+- CD pipeline (`.github/workflows/cd.yml`): on GitHub Release publication (or
+  manual dispatch) it verifies the release tag against the workspace version,
+  runs format/clippy/all-features tests/doctests/docs and package-manifest
+  checks, then publishes crates in dependency order from the `crates.io`
+  environment using `CRATES_IO_API_TOKEN`. Added `scripts/publish-crates.sh`
+  (skips already-published versions, retries registry propagation) and
+  `docs/PUBLISHING.md`; CI also runs `cargo package --list --locked` checks.
+- Package metadata: repository URL corrected to
+  `https://github.com/MohannedAbbas/odeyoh`.
 - Wayland text delivery backend in `odeyoh-input`: `WaylandInputMethod` using
   `zwp_input_method_v2` (`commit_string` + `commit`, serial from `done`
   events), UTF-8-safe 4000-byte chunking, activation wait with timeout, and

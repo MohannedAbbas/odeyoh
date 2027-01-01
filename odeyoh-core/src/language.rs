@@ -78,3 +78,31 @@ impl ParseLanguageError {
         &self.input
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_code_trims_and_ignores_region_suffixes() {
+        assert_eq!(Language::parse_code("  EN-us  "), Ok(Language::English));
+        assert_eq!(Language::parse_code("es_419"), Ok(Language::Spanish));
+        assert_eq!(Language::parse_code("ES"), Ok(Language::Spanish));
+    }
+
+    #[test]
+    fn parse_code_rejects_empty_unknown_and_region_only_inputs() {
+        for input in ["", "   ", "-US", "_419", "fr", "english"] {
+            assert!(
+                matches!(Language::parse_code(input), Err(ParseLanguageError { .. })),
+                "expected `{input}` to be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn display_uses_the_short_code() {
+        assert_eq!(Language::English.to_string(), "en");
+        assert_eq!(Language::Spanish.to_string(), "es");
+    }
+}

@@ -173,3 +173,22 @@ where
 fn capture_error(error: cpal::Error) -> AudioError {
     AudioError::Capture(error.to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn to_mono_averages_frames_and_ignores_a_partial_trailing_frame() {
+        assert_eq!(
+            to_mono(&[0.8_f32, 0.4, -0.8, -0.4, 0.2, 0.2, 0.99], 2),
+            vec![0.6, -0.6, 0.2]
+        );
+        assert_eq!(to_mono(&[0.1_f32, 0.2, 0.3], 1), vec![0.1, 0.2, 0.3]);
+    }
+
+    #[test]
+    fn to_mono_returns_empty_for_zero_channels() {
+        assert!(to_mono(&[0.1_f32, 0.2], 0).is_empty());
+    }
+}

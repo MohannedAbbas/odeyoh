@@ -125,3 +125,25 @@ fn levenshtein<T: PartialEq>(reference: &[T], hypothesis: &[T]) -> usize {
 
     previous[hypothesis.len()]
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn levenshtein_handles_empty_sides_and_transpositions() {
+        assert_eq!(levenshtein::<&str>(&[], &[]), 0);
+        assert_eq!(levenshtein(&["a", "b"], &[]), 2);
+        assert_eq!(levenshtein(&[], &["a", "b", "c"]), 3);
+        assert_eq!(levenshtein(&["a", "b"], &["b", "a"]), 2);
+        assert_eq!(levenshtein(&["a", "b", "c"], &["a", "x", "c"]), 1);
+    }
+
+    #[test]
+    fn error_rate_handles_empty_reference_as_zero_or_total() {
+        assert_eq!(error_rate::<&str>(&[], &[]), 0.0);
+        assert_eq!(error_rate(&[], &["extra"]), 1.0);
+        assert_eq!(error_rate(&["a"], &[]), 1.0);
+        assert_eq!(error_rate(&["a", "b"], &["a", "b"]), 0.0);
+    }
+}

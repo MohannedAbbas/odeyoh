@@ -292,3 +292,44 @@ fn push_spanish_sentence(output: &mut String, sentence: &str) {
     }
     output.push_str(rest);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalize_whitespace_collapses_spaces_but_preserves_paragraphs() {
+        assert_eq!(
+            normalize_whitespace("  hola \t  mundo \n\n  adiós  "),
+            "hola mundo\n\nadiós"
+        );
+        assert_eq!(normalize_whitespace(" \n\t "), "");
+    }
+
+    #[test]
+    fn cleanup_spacing_handles_openers_punctuation_and_newlines() {
+        assert_eq!(
+            cleanup_spacing("hola  ,  mundo !\n  ¿  qué   tal ? "),
+            "hola, mundo!\n¿qué tal?"
+        );
+        assert_eq!(cleanup_spacing(" .hola"), ".hola");
+    }
+
+    #[test]
+    fn spanish_openers_are_added_once_per_sentence() {
+        assert_eq!(
+            add_spanish_openers("hola? adiós! bien. ¿ya? ¡sí!"),
+            "¿hola? ¡adiós! bien. ¿ya? ¡sí!"
+        );
+        assert_eq!(add_spanish_openers("sin puntuación"), "sin puntuación");
+    }
+
+    #[test]
+    fn vocabulary_handles_empty_terms_and_aliases() {
+        let mut vocabulary = Vocabulary::new();
+        vocabulary.add("   ", ["alias"]);
+        vocabulary.add("odeyoh", ["   "]);
+        vocabulary.add("nginx", ["engine x"]);
+        assert_eq!(vocabulary.apply("ENGINE X"), "nginx");
+    }
+}

@@ -197,9 +197,15 @@ parakeet-tdt-0.6b-v3-int8/
 
 See [`transcribe-rs` model links](https://github.com/cjpais/transcribe-rs#model-downloads).
 
-## Development
+## Development and releases
 
-TDD is mandatory here. See [AGENTS.md](AGENTS.md) and [PLAN.md](PLAN.md).
+TDD is mandatory here. See [AGENTS.md](AGENTS.md), [PLAN.md](PLAN.md) and
+[docs/PUBLISHING.md](docs/PUBLISHING.md).
+
+Changes go through branches and PRs (`main` is protected). Publishing to
+crates.io runs in the CD workflow on GitHub Release publication (or manual
+`workflow_dispatch`) using the `crates.io` environment secret
+`CRATES_IO_API_TOKEN`.
 
 ```sh
 cargo fmt --all --check
