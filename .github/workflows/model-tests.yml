@@ -17,6 +17,8 @@ jobs:
       ODEYOH_MODEL_CACHE: /home/runner/.cache/odeyoh/models
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Install system dependencies
         run: sudo apt-get update && sudo apt-get install -y pkg-config libssl-dev libasound2-dev libwayland-dev
@@ -47,6 +49,8 @@ jobs:
       WHISPER_SHA256: 394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Install system dependencies
         run: sudo apt-get update && sudo apt-get install -y pkg-config libssl-dev libasound2-dev libwayland-dev cmake build-essential libclang-dev
