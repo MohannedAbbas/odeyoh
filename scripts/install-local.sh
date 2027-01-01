@@ -121,6 +121,26 @@ if [[ ! -f "${repo_root}/Cargo.toml" ]]; then
   exit 1
 fi
 
+if (( whisper && ! skip_build )); then
+  if [[ -z "${LIBCLANG_PATH:-}" ]]; then
+    for candidate in /usr/lib/llvm-*/lib /usr/lib/x86_64-linux-gnu /usr/lib64; do
+      if compgen -G "${candidate}/libclang.so*" >/dev/null || compgen -G "${candidate}/libclang-[0-9]*.so*" >/dev/null; then
+        export LIBCLANG_PATH="${candidate}"
+        break
+      fi
+    done
+  fi
+  if [[ -z "${LIBCLANG_PATH:-}" ]] || { ! compgen -G "${LIBCLANG_PATH}/libclang.so*" >/dev/null && ! compgen -G "${LIBCLANG_PATH}/libclang-[0-9]*.so*" >/dev/null; }; then
+    echo "error: building --whisper needs libclang (bindgen)." >&2
+    echo "  Debian/Ubuntu/Pop!_OS: sudo apt install libclang-dev cmake build-essential" >&2
+    echo "  Fedora: sudo dnf install clang-devel cmake gcc-c++" >&2
+    echo "  Arch: sudo pacman -S clang cmake base-devel" >&2
+    echo "  Or set LIBCLANG_PATH to a directory containing libclang.so* and retry." >&2
+    exit 1
+  fi
+  echo "Using libclang from ${LIBCLANG_PATH}"
+fi
+
 if (( ! skip_build )); then
   command -v cargo >/dev/null || {
     echo "error: cargo not found in PATH" >&2

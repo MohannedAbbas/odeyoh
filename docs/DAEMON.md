@@ -61,6 +61,9 @@ Useful variations:
 make install MODEL_CACHE=/tmp/opencode/models   # persist a custom model cache
 make install ODEYOH_LANG=es                     # daemon language hint
 make install WHISPER=1 SKIP_MODEL=1             # build optional Whisper feature, do not download
+# WHISPER=1 needs libclang for whisper-rs bindgen:
+#   Debian/Ubuntu/Pop!_OS: sudo apt install libclang-dev cmake build-essential
+#   or: LIBCLANG_PATH=/path/to/libclang make install WHISPER=1
 make status                                     # systemctl --user status
 make logs                                       # journalctl --user -u odeyohd.service -f
 make uninstall                                  # stop/disable, remove binaries + unit; keep models + env

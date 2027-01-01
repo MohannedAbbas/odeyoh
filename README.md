@@ -221,6 +221,11 @@ make logs
 make uninstall   # keeps models and ~/.config/odeyoh/odeyohd.env
 ```
 
+Building the optional Whisper engine (`make install WHISPER=1`) also needs
+`libclang-dev`, `cmake` and a C++ compiler (`sudo apt install libclang-dev
+cmake build-essential` on Debian/Ubuntu/Pop!_OS), or set `LIBCLANG_PATH` to a
+directory containing `libclang.so*`.
+
 Then bind `~/.local/bin/odeyoh toggle` to a COSMIC shortcut (e.g. `Super+Alt+D`).
 
 For foreground development:
