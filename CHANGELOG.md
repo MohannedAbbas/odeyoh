@@ -87,6 +87,11 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   in `transcribe`/`listen`/`odeyohd` when `--engine whisper` is selected.
   Verified fresh install, checksum verification, and real Whisper
   transcription without `--model`.
+- CI: explicit `Unit tests` (`cargo test --workspace --all-features --lib
+  --bins`) and `Integration tests` (`--test '*'`) steps, plus a Trivy
+  filesystem security scan job (`aquasecurity/trivy-action@v0.36.0`, Trivy
+  v0.77.0) covering vulnerabilities, misconfigurations and secrets at
+  HIGH/CRITICAL with unfixed findings ignored.
 - Local one-command install: `Makefile` targets `install`, `uninstall`,
   `status`, `logs` wrapping `scripts/install-local.sh`. `--whisper` now
   preflights libclang (auto-detects common `/usr/lib/llvm-*/lib` paths) and
