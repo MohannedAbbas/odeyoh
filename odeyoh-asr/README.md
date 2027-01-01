@@ -54,9 +54,11 @@ ODEYOH_WHISPER_MODEL=/path/to/ggml-large-v3-turbo-q5_0.bin \
   cargo test -p odeyoh-asr --features whisper --test whisper_models -- --ignored --nocapture
 ```
 
-Whisper is opt-in and not in the model catalog yet; `--engine auto` selects
-Parakeet. The T2 nightly workflow downloads/verifies the pinned
-`ggml-large-v3-turbo-q5_0.bin` and runs the gated threshold test.
+Whisper is opt-in; `odeyoh models install whisper` installs the pinned
+`ggml-large-v3-turbo-q5_0.bin` from the catalog, and the CLI/daemon
+auto-discover it when `--engine whisper` is selected. `--engine auto` still
+selects Parakeet. The T2 nightly workflow downloads/verifies the pinned model
+and runs the gated threshold test.
 
 Real-model tests are ignored by default:
 

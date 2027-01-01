@@ -229,19 +229,31 @@ fn resolve_model_dir(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
 
 #[cfg(feature = "whisper")]
 fn make_whisper_engine(model: Option<PathBuf>) -> Result<Box<dyn AsrEngine>, String> {
-    let path = model
-        .or_else(|| {
-            env::var_os("ODEYOH_WHISPER_MODEL")
-                .filter(|value| !value.is_empty())
-                .map(PathBuf::from)
-        })
-        .ok_or_else(|| {
-            "--engine whisper requires --model <FILE> or ODEYOH_WHISPER_MODEL (a whisper.cpp GGML .bin model)"
-                .to_owned()
-        })?;
+    let path = resolve_whisper_model_path(model)?;
     WhisperEngine::load(path)
         .map(|engine| Box::new(engine) as Box<dyn AsrEngine>)
         .map_err(|error| error.to_string())
+}
+
+#[cfg(feature = "whisper")]
+fn resolve_whisper_model_path(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
+    if let Some(path) = explicit {
+        return Ok(path);
+    }
+    if let Some(path) = env::var_os("ODEYOH_WHISPER_MODEL").filter(|value| !value.is_empty()) {
+        return Ok(PathBuf::from(path));
+    }
+
+    let spec = find_model("whisper").map_err(|error| error.to_string())?;
+    let store = ModelStore::from_env().map_err(|error| error.to_string())?;
+    let model_dir = store.installed_model_dir(&spec).ok_or_else(|| {
+        format!(
+            "model `{}` is not installed in `{}`; run `odeyoh models install whisper` or pass --model <FILE> (a whisper.cpp GGML .bin model, or set ODEYOH_WHISPER_MODEL)",
+            spec.id,
+            store.root().display()
+        )
+    })?;
+    Ok(spec.artifact_path(&model_dir))
 }
 
 #[cfg(not(feature = "whisper"))]

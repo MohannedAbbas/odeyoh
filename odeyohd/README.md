@@ -13,8 +13,9 @@ odeyohd [--socket <PATH>] [--lang en|es] [--engine auto|parakeet|whisper|fake]
 - Default socket: `$XDG_RUNTIME_DIR/odeyoh/odeyohd.sock`.
 - Default engine `auto`: cached Parakeet model (`odeyoh models install parakeet`),
   or `--model <DIR>` / `ODEYOH_MODEL_DIR`.
-- `--engine whisper` requires the `whisper` feature and a GGML file via
-  `--model <FILE>` or `ODEYOH_WHISPER_MODEL`.
+- `--engine whisper` requires the `whisper` feature and a GGML file; use
+  `odeyoh models install whisper` (auto-discovered), or pass `--model <FILE>` /
+  `ODEYOH_WHISPER_MODEL`.
 - Default sink `wayland`: input-method-v2 with virtual-keyboard fallback.
   `--sink stdout` is useful for debugging without typing into windows.
 - The microphone is opened only while recording. `Stop`/`Toggle` flush the

@@ -3,7 +3,9 @@ use std::io::Cursor;
 
 use flate2::Compression;
 use flate2::write::GzEncoder;
-use odeyoh_models::{InstallPhase, ModelError, ModelFile, ModelSpec, ModelStore, find_model};
+use odeyoh_models::{
+    InstallPhase, ModelError, ModelFile, ModelLayout, ModelSpec, ModelStore, find_model,
+};
 use sha2::{Digest, Sha256};
 use tar::{Builder, EntryType, Header};
 use tempfile::TempDir;
@@ -64,6 +66,7 @@ fn make_spec(id: &str, archive: &[u8], files: &[(&str, &[u8])]) -> ModelSpec {
         archive_size: archive.len() as u64,
         license: "CC0-1.0".to_owned(),
         source_url: "https://example.invalid/source".to_owned(),
+        layout: ModelLayout::Archive,
         files: files
             .iter()
             .map(|(path, data)| ModelFile {
@@ -124,6 +127,100 @@ fn catalog_finds_parakeet_by_alias_and_full_id() {
         find_model("not-a-model"),
         Err(ModelError::UnknownModel(_))
     ));
+
+    let whisper = find_model("whisper").unwrap();
+    assert_eq!(whisper.id, "whisper-large-v3-turbo-q5_0");
+    assert_eq!(
+        whisper.archive_url,
+        "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin"
+    );
+    assert_eq!(whisper.archive_size, 574_041_195);
+    assert_eq!(
+        whisper.archive_sha256,
+        "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"
+    );
+    assert_eq!(whisper.license, "MIT");
+    assert_eq!(
+        whisper.layout,
+        ModelLayout::SingleFile {
+            file: "ggml-large-v3-turbo-q5_0.bin".to_owned()
+        }
+    );
+    assert_eq!(whisper.files.len(), 1);
+    assert_eq!(find_model(&whisper.id).unwrap(), whisper);
+}
+
+#[test]
+fn artifact_path_is_the_model_dir_for_archives_and_the_file_for_single_file_models() {
+    let parakeet = find_model("parakeet").unwrap();
+    let whisper = find_model("whisper").unwrap();
+    let root = std::path::Path::new("/cache");
+
+    assert_eq!(
+        parakeet.artifact_path(&root.join(&parakeet.id)),
+        root.join("parakeet-tdt-0.6b-v3-int8")
+    );
+    assert_eq!(
+        whisper.artifact_path(&root.join(&whisper.id)),
+        root.join("whisper-large-v3-turbo-q5_0")
+            .join("ggml-large-v3-turbo-q5_0.bin")
+    );
+}
+
+#[test]
+fn installs_a_single_file_model_from_reader_and_is_idempotent() {
+    let cache = TempDir::new().unwrap();
+    let data = b"single-file-weights";
+    let mut spec = make_spec("tiny-single", data, &[("ggml-tiny.bin", data)]);
+    spec.layout = ModelLayout::SingleFile {
+        file: "ggml-tiny.bin".to_owned(),
+    };
+    let store = ModelStore::new(cache.path());
+
+    let mut phases = Vec::new();
+    let installed = store
+        .install_from_reader(&spec, Cursor::new(data.to_vec()), &mut |progress| {
+            phases.push(progress.phase)
+        })
+        .unwrap();
+
+    assert_eq!(installed, cache.path().join("tiny-single"));
+    assert_eq!(fs::read(installed.join("ggml-tiny.bin")).unwrap(), data);
+    assert!(phases.contains(&InstallPhase::Extracting));
+    assert!(phases.contains(&InstallPhase::VerifyingFiles));
+    assert_eq!(store.installed_model_dir(&spec), Some(installed.clone()));
+    store.verify(&spec).unwrap();
+    assert_eq!(
+        spec.artifact_path(&installed),
+        installed.join("ggml-tiny.bin")
+    );
+
+    let mut second = Vec::new();
+    let again = store
+        .install_from_reader(&spec, Cursor::new(Vec::new()), &mut |progress| {
+            second.push(progress.phase)
+        })
+        .unwrap();
+    assert_eq!(again, installed);
+    assert_eq!(second, vec![InstallPhase::AlreadyInstalled]);
+}
+
+#[test]
+fn single_file_install_rejects_a_bad_archive_hash_and_leaves_no_target() {
+    let cache = TempDir::new().unwrap();
+    let data = b"single-file-weights";
+    let mut spec = make_spec("tiny-single", data, &[("ggml-tiny.bin", data)]);
+    spec.layout = ModelLayout::SingleFile {
+        file: "ggml-tiny.bin".to_owned(),
+    };
+    spec.archive_sha256 = sha256_hex(b"different");
+    let store = ModelStore::new(cache.path());
+
+    let error = store
+        .install_from_reader(&spec, Cursor::new(data.to_vec()), &mut |_| {})
+        .unwrap_err();
+    assert!(matches!(error, ModelError::ArchiveChecksumMismatch { .. }));
+    assert!(!cache.path().join("tiny-single").exists());
 }
 
 #[test]

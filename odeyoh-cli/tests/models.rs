@@ -38,6 +38,28 @@ fn models_list_shows_missing_catalog_entry_with_license() {
     assert!(out.contains("not installed"), "{out}");
     assert!(out.contains("CC-BY-4.0"), "{out}");
     assert!(out.contains("parakeet"), "{out}");
+    assert!(out.contains("whisper-large-v3-turbo-q5_0"), "{out}");
+    assert!(out.contains("alias=whisper"), "{out}");
+    assert!(out.contains("MIT"), "{out}");
+}
+
+#[test]
+fn models_path_whisper_prints_the_ggml_model_file() {
+    let cache = TempDir::new().unwrap();
+    let output = run_with_cache(&cache, &["models", "path", "whisper"]);
+
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "{}\n",
+            cache
+                .path()
+                .join("whisper-large-v3-turbo-q5_0")
+                .join("ggml-large-v3-turbo-q5_0.bin")
+                .display()
+        )
+    );
 }
 
 #[test]
@@ -99,6 +121,29 @@ fn auto_engine_explains_how_to_install_parakeet_when_cache_is_empty() {
     let error = stderr(&output);
     assert!(error.contains("odeyoh models install parakeet"), "{error}");
     assert!(error.contains("--model"), "{error}");
+}
+
+#[cfg(feature = "whisper")]
+#[test]
+fn whisper_engine_explains_how_to_install_when_cache_is_empty() {
+    let cache = TempDir::new().unwrap();
+    let english = fixture("audio/en/jfk.wav");
+    let output = run_with_cache(
+        &cache,
+        &[
+            "transcribe",
+            english.to_str().unwrap(),
+            "--lang",
+            "en",
+            "--engine",
+            "whisper",
+        ],
+    );
+
+    assert_eq!(output.status.code(), Some(1));
+    let error = stderr(&output);
+    assert!(error.contains("odeyoh models install whisper"), "{error}");
+    assert!(error.contains("--model <FILE>"), "{error}");
 }
 
 #[test]
