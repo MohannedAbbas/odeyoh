@@ -54,6 +54,10 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   `odeyoh-audio`. Added `odeyoh-cli/tests/publish_order.rs`, which validates
   that the publish script covers all workspace members and places every
   normal/dev/build workspace dependency before its dependent.
+- Publish script now retries crates.io `429 Too Many Requests` rate limits
+  (60 s default, configurable for tests) in addition to index-propagation
+  retries. Added `scripts/tests/publish-crates-rate-limit.sh` fake-cargo
+  regression test, run in CI and CD verification.
 - Wayland text delivery backend in `odeyoh-input`: `WaylandInputMethod` using
   `zwp_input_method_v2` (`commit_string` + `commit`, serial from `done`
   events), UTF-8-safe 4000-byte chunking, activation wait with timeout, and
