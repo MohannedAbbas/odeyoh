@@ -90,3 +90,6 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   `odeyoh deliver --text "hola desde odeyoh"` succeeded, and three
   `odeyoh listen --lang en|es --once --sink wayland` runs delivered transcripts
   into focused text fields.
+- Manual virtual-keyboard check (user-confirmed, 2026-12-31, COSMIC):
+  `odeyoh deliver --text "hola desde virtual keyboard, con ñ y ¿qué tal?" --method virtual-keyboard --wait-ms 5000`
+  typed the text, including `ñ` and `¿`, into a focused terminal/non-IME target.
