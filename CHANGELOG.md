@@ -44,6 +44,18 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   isolated `dbus-run-session`, delivers `CommitString` to a focused input
   context, checks password-field refusal and resumed delivery, and cleans up.
   Real KDE desktop field validation remains pending.
+- New `odeyoh-portal` crate: last-resort `xdg-desktop-portal` RemoteDesktop
+  backend over `zbus` (`CreateSession` → `SelectDevices(keyboard)` → `Start`,
+  lazy session creation/reuse, `NotifyKeyboardKeysym` press/release injection
+  for ASCII/Latin-1/Unicode/special keys with unsupported-control pre-check,
+  session close on failure/drop). Wired into `odeyoh deliver --method portal`
+  (`auto`: Wayland → IBus → Fcitx → portal), `listen --sink portal`, and
+  `odeyohd --sink portal`; publish order/CI/CD/doc lists updated.
+- Mock RemoteDesktop portal live test (`scripts/tests/portal-live.sh`): runs on
+  a private session bus, verifies predictable request handles and `Response`
+  signals, keyboard-only device selection, cancelled `Start` retry with a fresh
+  session, session reuse across deliveries, and the keysym press/release
+  sequence. Real desktop portal permission/field validation remains pending.
 
 ## [0.2.0] - 2027-01-01
 

@@ -11,6 +11,10 @@ fn run_without_wayland(args: &[&str]) -> Output {
         .env("XDG_CONFIG_HOME", "/nonexistent-odeyoh-test-config")
         .env("HOME", "/nonexistent-odeyoh-test-home")
         .env("XDG_RUNTIME_DIR", runtime.path())
+        .env(
+            "DBUS_SESSION_BUS_ADDRESS",
+            "unix:path=/nonexistent-odeyoh-test-session-bus",
+        )
         .env("WAYLAND_DISPLAY", "odeyoh-definitely-not-a-wayland-socket")
         .args(args)
         .output()
@@ -99,6 +103,38 @@ fn deliver_via_fcitx_reports_actionable_failure_when_no_addon_connects() {
     assert!(output.stdout.is_empty());
     let error = stderr(&output);
     assert!(error.contains("fcitx5 addon"), "{error}");
+}
+
+#[test]
+fn deliver_via_portal_reports_actionable_failure_when_the_session_bus_is_unavailable() {
+    let output = run_without_wayland(&["deliver", "--text", "hola", "--method", "portal"]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let error = stderr(&output);
+    assert!(error.contains("portal"), "{error}");
+}
+
+#[test]
+fn listen_with_portal_sink_fails_before_opening_the_microphone_when_the_session_bus_is_unavailable()
+{
+    let output = run_without_wayland(&[
+        "listen",
+        "--lang",
+        "es",
+        "--engine",
+        "fake",
+        "--fake-transcript",
+        "hola",
+        "--sink",
+        "portal",
+        "--once",
+    ]);
+
+    assert_eq!(output.status.code(), Some(1));
+    let error = stderr(&output);
+    assert!(error.contains("portal"), "{error}");
+    assert!(!error.contains("listening on"), "{error}");
 }
 
 #[test]

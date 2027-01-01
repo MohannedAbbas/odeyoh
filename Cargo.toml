@@ -10,6 +10,7 @@ members = [
     "odeyoh-input",
     "odeyoh-ibus",
     "odeyoh-fcitx",
+    "odeyoh-portal",
     "odeyohd",
     "odeyoh-cli",
 ]
@@ -31,6 +32,7 @@ odeyoh-eval = { path = "odeyoh-eval", version = "0.2.0" }
 odeyoh-input = { path = "odeyoh-input", version = "0.2.0" }
 odeyoh-ibus = { path = "odeyoh-ibus", version = "0.2.0" }
 odeyoh-fcitx = { path = "odeyoh-fcitx", version = "0.2.0" }
+odeyoh-portal = { path = "odeyoh-portal", version = "0.2.0" }
 odeyohd = { path = "odeyohd", version = "0.2.0" }
 
 clap = { version = "4.5", features = ["derive"] }

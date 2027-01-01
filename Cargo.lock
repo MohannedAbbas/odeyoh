@@ -1447,6 +1447,7 @@ dependencies = [
  "odeyoh-ibus",
  "odeyoh-input",
  "odeyoh-models",
+ "odeyoh-portal",
  "odeyoh-text",
  "odeyohd",
  "serde",
@@ -1519,6 +1520,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "odeyoh-portal"
+version = "0.2.0"
+dependencies = [
+ "odeyoh-core",
+ "thiserror 2.0.29",
+ "zbus",
+]
+
+[[package]]
 name = "odeyoh-text"
 version = "0.2.0"
 dependencies = [
@@ -1538,6 +1548,7 @@ dependencies = [
  "odeyoh-ibus",
  "odeyoh-input",
  "odeyoh-models",
+ "odeyoh-portal",
  "odeyoh-text",
  "serde",
  "serde_json",
