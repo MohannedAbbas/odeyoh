@@ -78,8 +78,8 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] CLI `odeyoh deliver --text <TEXT> [--wait-ms N]` and `odeyoh listen --sink stdout|wayland`; error paths tested; `listen` fails before opening the mic if Wayland is unavailable.
 - [x] Manual local-Wayland check (2026-12-31, user, COSMIC): `odeyoh deliver --text "hola desde odeyoh"` printed `delivered` and inserted into the focused app; `odeyoh listen --lang en|es --once --sink wayland` ran three times (English and Spanish) and delivered transcripts into the focused text field.
 - [x] Virtual-keyboard fallback (`WaylandVirtualKeyboard`): `zwp_virtual_keyboard_v1`, generated XKB keymaps (unit-tested ASCII/Latin-1/Unicode/control/limits), printable physical keycodes, 51-char batches, no external helper. `WaylandTextDelivery` prefers input-method-v2 then falls back; `deliver --method auto|input-method|virtual-keyboard`; `listen --sink wayland` auto-falls back. `wayland_probe` confirms COSMIC accepts a generated keymap (including `ñ`, `¿`, `😀`) without pressing keys.
-- [ ] **Manual virtual-keyboard check (next):** run `odeyoh deliver --text ... --method virtual-keyboard --wait-ms 5000`, focus a terminal/non-IME text area, confirm keys are typed (and `listen --sink wayland` inserts into a terminal).
-- [ ] Then: daemon (`odeyohd`) + hotkey/control socket, IBus/Fcitx/portal for GNOME/KDE, Whisper catalog/download entry, coverage/semver gates, reference app.
+- [x] Manual virtual-keyboard check (2026-12-31, user, COSMIC): `odeyoh deliver --text "hola desde virtual keyboard, con ñ y ¿qué tal?" --method virtual-keyboard --wait-ms 5000` typed the text (including `ñ` and `¿`) into the focused terminal/non-IME target; user confirmed "it worked".
+- [ ] Next engineering slice: daemon (`odeyohd`) + control socket + hotkey (branch `feat/...`, PR), then IBus/Fcitx/portal for GNOME/KDE, Whisper catalog/download entry, coverage/semver gates, reference app.
 - [ ] Docs.rs/publish dry-run, semver/coverage gates, T2 nightly workflow.
 
 ---
