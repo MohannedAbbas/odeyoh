@@ -66,4 +66,4 @@ terminals/non-IME apps).
   session's autostart for now.
 - Fast tests cover the protocol, socket lifecycle, daemon state machine,
   capture failure, stop-flush, cancel, and binary start/status/shutdown with a
-  fake engine; a live COSMIC shortcut test is still manual.
+  fake engine. The live COSMIC shortcut check passed manually on 2026-12-31.
