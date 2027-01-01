@@ -28,6 +28,22 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   pending.
 - Workspace MSRV raised from Rust 1.85 to 1.87 for the patched `zbus` 5.19.3
   line (fixes the recent `zbus`/`zvariant` denial-of-service advisories).
+- New `odeyoh-fcitx` crate + `contrib/fcitx5` Fcitx5 addon: clean-room
+  length-prefixed Unix-socket protocol (hello/commit/reply), `FcitxTextDelivery`
+  listener/delivery (`bind`, `wait_for_addon`, `deliver_text`,
+  `deliver_text_wait`, `TextSink`), and a C++ addon that reconnects to
+  `$XDG_RUNTIME_DIR/odeyoh/fcitx5.sock`, commits via
+  `InputContext::commitString`, refuses `Password`/`Sensitive` fields, and
+  reports no focused field. Wired into `odeyoh deliver --method fcitx` (and
+  `auto` fallback chain Wayland → IBus → Fcitx), `listen --sink fcitx`, and
+  `odeyohd --sink fcitx`; `odeyoh-ibus` rejects Fcitx5's IBus bus marker so
+  auto selection moves to the Fcitx backend. Publish order/CI/CD/doc lists
+  updated.
+- Live Fcitx5 verification: `scripts/tests/fcitx-live.sh` builds the addon,
+  starts headless fcitx5 (`dbus`, `dbusfrontend`, `keyboard`, `odeyoh`) in an
+  isolated `dbus-run-session`, delivers `CommitString` to a focused input
+  context, checks password-field refusal and resumed delivery, and cleans up.
+  Real KDE desktop field validation remains pending.
 
 ## [0.2.0] - 2027-01-01
 

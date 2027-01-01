@@ -58,6 +58,29 @@ your previous input engine. The IBus backend is verified against an isolated
 Real GNOME/KDE desktop field validation is still pending; `odeyoh deliver
 --method ibus --text "hola"` is a quick manual smoke test on a live session.
 
+### KDE / Fcitx5
+
+Fcitx5 has no external D-Bus commit call, so `odeyoh` ships a small Fcitx5
+addon (`contrib/fcitx5/`). Build and install it once (see
+[contrib/fcitx5/README.md](../contrib/fcitx5/README.md)) and restart fcitx5.
+Then start the daemon with the Fcitx5 sink:
+
+```sh
+./target/debug/odeyohd --lang es --sink fcitx
+```
+
+The daemon listens on `$XDG_RUNTIME_DIR/odeyoh/fcitx5.sock`; the addon retries
+that socket and commits text into the currently focused Fcitx5 input context,
+refusing password/sensitive fields. Verify the protocol/addon against headless
+fcitx5 without a desktop session:
+
+```sh
+./scripts/tests/fcitx-live.sh
+```
+
+Real KDE desktop field validation is still pending; `odeyoh deliver --method
+fcitx --text "hola"` is a quick manual smoke test on a live session.
+
 ## One-command local install (`make install`)
 
 From the repository root:

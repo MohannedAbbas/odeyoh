@@ -55,15 +55,15 @@ These commands talk to a running `odeyohd` over its Unix socket (default
 desktop shortcut; `status` prints `idle` or `recording`; a non-ok response from
 the daemon is printed as an error and exits 1. See [docs/DAEMON.md](../docs/DAEMON.md).
 
-## Deliver (Wayland / IBus)
+## Deliver (Wayland / IBus / Fcitx5)
 
 ```text
 odeyoh deliver --text <TEXT> [--wait-ms 5000]
-               [--method auto|input-method|virtual-keyboard|ibus]
+               [--method auto|input-method|virtual-keyboard|ibus|fcitx]
 ```
 
 - `auto` (default): tries Wayland delivery first (input-method-v2, then virtual
-  keyboard); if Wayland delivery is unavailable it falls back to IBus.
+  keyboard), then IBus, then the Fcitx5 addon.
 - `input-method`: only `zwp_input_method_v2`; fails if no IME-aware text input
   is focused.
 - `virtual-keyboard`: waits `--wait-ms` so you can focus the target (which may
@@ -71,14 +71,20 @@ odeyoh deliver --text <TEXT> [--wait-ms 5000]
   external `wtype`/`ydotool` is used.
 - `ibus`: registers/switches the `odeyoh-stt` IBus engine on a running IBus
   daemon, emits `CommitText` into the focused input context, and restores the
-  previous engine. Covers GNOME/IBus desktops; KDE Fcitx5/portal are later.
+  previous engine. Covers GNOME/IBus desktops.
+- `fcitx`: binds the addon socket and waits up to `--wait-ms` for the odeyoh
+  Fcitx5 addon to connect, then commits through the focused Fcitx5 input
+  context. Covers KDE/Fcitx5 sessions; see
+  [contrib/fcitx5/README.md](../contrib/fcitx5/README.md).
 
 On success it prints `delivered`; failures exit 1 with the reason. The
 virtual-keyboard path is keyboard-level input: newline sends Return, so in a
 terminal it executes a line. The input-method path targets compositors exposing
 `zwp_input_method_manager_v2` (COSMIC, wlroots-family). IBus requires a running
 `ibus-daemon` and is verified against an isolated daemon with
-`scripts/tests/ibus-live.sh`; real GNOME/KDE field validation is still pending.
+`scripts/tests/ibus-live.sh`; Fcitx5 requires the odeyoh addon and is verified
+against headless fcitx5 with `scripts/tests/fcitx-live.sh`. Real GNOME/KDE
+desktop field validation is still pending.
 
 ```sh
 # auto: click into an IME field (or any target) within 5 seconds
@@ -90,6 +96,9 @@ cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" \
 
 # GNOME/IBus desktops (requires a running ibus-daemon)
 cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" --method ibus
+
+# KDE/Fcitx5 desktops (requires the odeyoh Fcitx5 addon)
+cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" --method fcitx
 ```
 
 ## Listen and devices
@@ -98,7 +107,7 @@ cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" --method ibus
 odeyoh devices
 odeyoh listen [--lang en|es] [--engine auto|parakeet|whisper|fake] [--model <PATH>]
               [--fake-transcript <TEXT>] [--spoken-punctuation] [--once]
-              [--device <ID>] [--sink stdout|wayland|ibus]
+              [--device <ID>] [--sink stdout|wayland|ibus|fcitx]
 ```
 
 `listen` opens the system default input (or `--device` from `odeyoh devices`),
@@ -111,7 +120,9 @@ errors go to stderr so stdout stays clean for pipelines. `--sink wayland` sends 
 `odeyoh-input::WaylandTextDelivery` instead of stdout: input-method-v2 is tried
 first (300 ms wait for activation), then the virtual-keyboard fallback types
 into the focused app. `--sink ibus` sends each transcript through
-`odeyoh-ibus::IbusTextDelivery` (requires a running IBus daemon).
+`odeyoh-ibus::IbusTextDelivery` (requires a running IBus daemon);
+`--sink fcitx` sends each transcript through `odeyoh-fcitx::FcitxTextDelivery`
+(requires the odeyoh Fcitx5 addon).
 
 The capture + segmentation + transcription loop is covered by fast tests with
 synthetic audio and a recording engine. A live microphone check passed on

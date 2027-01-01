@@ -9,6 +9,7 @@ use odeyoh_asr::ParakeetEngine;
 use odeyoh_asr::WhisperEngine;
 use odeyoh_audio::{AudioError, CaptureHandle, start_input};
 use odeyoh_core::{AsrEngine, Language, TextSink};
+use odeyoh_fcitx::FcitxTextDelivery;
 use odeyoh_ibus::IbusTextDelivery;
 use odeyoh_input::{FocusToken, StdoutSink, WaylandTextDelivery};
 use odeyoh_models::{ModelStore, find_model};
@@ -52,7 +53,7 @@ struct Args {
     #[arg(long)]
     device: Option<String>,
 
-    /// Where transcripts go (stdout is useful for debugging; wayland/ibus insert into the focused app)
+    /// Where transcripts go (stdout is useful for debugging; wayland/ibus/fcitx insert into the focused app)
     #[arg(long, value_enum, default_value_t = SinkChoice::Wayland)]
     sink: SinkChoice,
 }
@@ -74,18 +75,20 @@ enum SinkChoice {
     Stdout,
     Wayland,
     Ibus,
+    Fcitx,
 }
 
 enum DaemonSink {
     Stdout(StdoutSink),
     Wayland(WaylandTextDelivery),
     Ibus(IbusTextDelivery),
+    Fcitx(FcitxTextDelivery),
 }
 
 impl DictationSink for DaemonSink {
     fn focus_token(&mut self) -> Result<FocusToken, String> {
         match self {
-            Self::Stdout(_) | Self::Ibus(_) => Ok(FocusToken::unfocused()),
+            Self::Stdout(_) | Self::Ibus(_) | Self::Fcitx(_) => Ok(FocusToken::unfocused()),
             Self::Wayland(sink) => sink.focus_token().map_err(|error| error.to_string()),
         }
     }
@@ -98,6 +101,7 @@ impl DictationSink for DaemonSink {
                 .map(|_| ())
                 .map_err(|error| error.to_string()),
             Self::Ibus(sink) => sink.deliver(text).map_err(|error| error.to_string()),
+            Self::Fcitx(sink) => sink.deliver(text).map_err(|error| error.to_string()),
         }
     }
 }
@@ -193,6 +197,9 @@ fn make_sink(choice: SinkChoice) -> Result<DaemonSink, String> {
         SinkChoice::Ibus => IbusTextDelivery::connect()
             .map(DaemonSink::Ibus)
             .map_err(|error| format!("IBus text delivery is unavailable: {error}")),
+        SinkChoice::Fcitx => FcitxTextDelivery::bind()
+            .map(DaemonSink::Fcitx)
+            .map_err(|error| format!("Fcitx5 text delivery is unavailable: {error}")),
     }
 }
 

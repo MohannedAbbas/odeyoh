@@ -8,6 +8,8 @@ use zbus::address::transport::{Transport, Unix, UnixSocket};
 
 use crate::delivery::IbusError;
 
+const FCITX5_MARK: &str = "fcitx_random_string";
+
 fn env_value(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|value| !value.is_empty())
 }
@@ -106,6 +108,12 @@ fn discover_address_in(
 ) -> Result<String, IbusError> {
     let env_address = env("IBUS_ADDRESS").filter(|value| !value.trim().is_empty());
     if let Some(address) = &env_address {
+        if address.contains(FCITX5_MARK) {
+            return Err(IbusError::Unavailable(
+                "fcitx5 is the session input method; use the fcitx backend/addon instead of IBus"
+                    .to_owned(),
+            ));
+        }
         if unix_socket_path(address).is_some_and(|path| socket_exists(&path)) {
             return Ok(address.clone());
         }
@@ -180,6 +188,12 @@ fn discover_address_file(
         let Some(address) = parse_address_file(&contents) else {
             continue;
         };
+        if address.contains(FCITX5_MARK) {
+            return Err(IbusError::Unavailable(
+                "fcitx5 is the session input method; use the fcitx backend/addon instead of IBus"
+                    .to_owned(),
+            ));
+        }
         let Some(socket) = unix_socket_path(&address) else {
             stale_reason.get_or_insert_with(|| {
                 format!("{} does not name a unix:path= socket", path.display())
@@ -331,6 +345,16 @@ mod tests {
         );
         assert_eq!(parsed.as_deref(), Some("unix:path=/tmp/ibus-bus,guid=abc"));
         assert_eq!(parse_address_file("nothing useful\n"), None);
+    }
+
+    #[test]
+    fn fcitx5_ibus_bus_marker_is_rejected() {
+        let raw = "unix:path=/tmp/fcitx_random_string/bus,guid=914f0d7d90ee18a0de1284ab6b383169";
+        let env = env_with(&[("IBUS_ADDRESS", raw)]);
+
+        let error = discover_address_in(&env, &|_| true).unwrap_err();
+        let message = error.to_string();
+        assert!(message.contains("fcitx"), "{message}");
     }
 
     #[test]
