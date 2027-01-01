@@ -89,8 +89,9 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] Rate-limit PR #5 merged; CD re-run succeeded; all 8 crates at 0.1.0 are on crates.io (including `odeyoh-cli`).
 - [x] Daemon slice: new `odeyohd` crate with `Daemon` session state machine, injectable `CaptureBackend`, JSON Unix-socket protocol, `DaemonServer` single-instance/stale-socket cleanup, CPAL capture backend, Parakeet/Whisper/fake engines, Wayland/stdout sinks; CLI `toggle|start|stop|cancel|status|shutdown` with `--socket`; unit/integration tests with fake audio/engine/sink plus binary start/status/shutdown test.
 - [x] Publish order includes `odeyohd` before `odeyoh-cli`; `publish_order.rs` now validates 9 members; CI/CD package-list loops updated.
-- [ ] **Manual daemon/hotkey check (next):** run `odeyohd`, bind a COSMIC shortcut to `odeyoh toggle`, click a target, speak, press again, confirm text lands; test `status`, `cancel`, `shutdown`.
-- [ ] Then: systemd user unit + focus-token lock, IBus/Fcitx/portal for GNOME/KDE, Whisper catalog/download entry, coverage/semver gates, reference app.
+- [x] Manual daemon/hotkey check (2026-12-31, user, COSMIC): PR #6 merged; resident `odeyohd` + COSMIC shortcut bound to `odeyoh toggle` passed manual dictation test; user confirmed "manual test passed".
+- [ ] Next engineering slice: systemd user unit + focus-token/restore-window lock for `odeyohd`, then IBus/Fcitx/portal for GNOME/KDE.
+- [ ] Later: Whisper catalog/download entry, version bump + publish `odeyohd`/updated CLI (0.2.0), coverage/semver gates, reference app.
 - [ ] Docs.rs/publish dry-run, semver/coverage gates, T2 nightly workflow.
 
 ---

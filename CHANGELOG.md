@@ -66,6 +66,9 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 - CLI control commands `odeyoh toggle|start|stop|cancel|status|shutdown` with
   global `--socket <PATH>`; documented COSMIC shortcut workflow in
   `docs/DAEMON.md`. All 8 crates at 0.1.0 were published to crates.io via CD.
+- Manual daemon/hotkey check (user-confirmed, 2026-12-31, COSMIC): resident
+  `odeyohd` with a COSMIC shortcut bound to `odeyoh toggle` passed the manual
+  dictation test.
 - Wayland text delivery backend in `odeyoh-input`: `WaylandInputMethod` using
   `zwp_input_method_v2` (`commit_string` + `commit`, serial from `done`
   events), UTF-8-safe 4000-byte chunking, activation wait with timeout, and
