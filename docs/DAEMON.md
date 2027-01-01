@@ -38,7 +38,39 @@ do not want the default socket:
 `--sink stdout` prints finalized transcripts instead of inserting them, which is
 handy for debugging the daemon without a focused text field.
 
-## Run as a systemd user service
+## One-command local install (`make install`)
+
+From the repository root:
+
+```sh
+make install
+```
+
+This runs `scripts/install-local.sh`, which:
+
+1. builds release `odeyohd` and `odeyoh` (`cargo build --release --locked -p odeyohd -p odeyoh-cli`);
+2. installs them into `~/.local/bin` and the unit into `~/.config/systemd/user/odeyohd.service`;
+3. preserves an existing `~/.config/odeyoh/odeyohd.env`; pass `MODEL_CACHE=/path` to write it;
+4. checks the configured cache (env file, else `~/.cache/odeyoh/models`) for Parakeet and downloads it (~478 MB) if missing;
+5. stops a foreground daemon still holding the socket, reloads systemd, enables and restarts the service, and waits for `odeyoh status` to answer;
+6. prints the absolute `odeyoh toggle` path to bind to a desktop shortcut.
+
+Useful variations:
+
+```sh
+make install MODEL_CACHE=/tmp/opencode/models   # persist a custom model cache
+make install ODEYOH_LANG=es                     # daemon language hint
+make install WHISPER=1 SKIP_MODEL=1             # build optional Whisper feature, do not download
+make status                                     # systemctl --user status
+make logs                                       # journalctl --user -u odeyohd.service -f
+make uninstall                                  # stop/disable, remove binaries + unit; keep models + env
+```
+
+`scripts/install-local.sh --help` lists the underlying flags (`--prefix`, `--unit-dir`,
+`--config-dir`, `--skip-build`, `--no-start`, `--uninstall`). `make uninstall`
+keeps downloaded models and `~/.config/odeyoh/odeyohd.env`.
+
+## Run as a systemd user service (manual steps)
 
 ```sh
 cargo build --release -p odeyohd -p odeyoh-cli

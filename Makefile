@@ -1,0 +1,30 @@
+SHELL := /bin/bash
+
+PREFIX ?= $(HOME)/.local
+ODEYOH_LANG ?= en
+MODEL_CACHE ?=
+WHISPER ?= 0
+SKIP_MODEL ?= 0
+
+INSTALL_FLAGS := --prefix "$(PREFIX)" --lang "$(ODEYOH_LANG)" \
+	$(if $(MODEL_CACHE),--model-cache "$(MODEL_CACHE)",) \
+	$(if $(filter 1,$(WHISPER)),--whisper,) \
+	$(if $(filter 1,$(SKIP_MODEL)),--skip-model,)
+
+.PHONY: install uninstall status logs
+
+## Build, install and (re)start odeyohd as a systemd user service.
+install:
+	./scripts/install-local.sh $(INSTALL_FLAGS)
+
+## Stop/disable the service and remove the installed binaries and unit (keeps models/env).
+uninstall:
+	./scripts/install-local.sh --uninstall --prefix "$(PREFIX)"
+
+## Show the systemd user service status.
+status:
+	systemctl --user status odeyohd.service --no-pager
+
+## Follow the daemon logs.
+logs:
+	journalctl --user -u odeyohd.service -f

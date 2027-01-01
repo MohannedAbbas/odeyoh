@@ -209,22 +209,34 @@ See [`transcribe-rs` model links](https://github.com/cjpais/transcribe-rs#model-
 
 ## Daemon and hotkey
 
+Quick local install (builds release binaries, installs the systemd user service,
+downloads Parakeet if needed, enables and starts it):
+
 ```sh
-# terminal 1: keep the daemon running (uses cached Parakeet + Wayland delivery)
+make install
+# or: make install MODEL_CACHE=/tmp/opencode/models ODEYOH_LANG=es
+
+make status
+make logs
+make uninstall   # keeps models and ~/.config/odeyoh/odeyohd.env
+```
+
+Then bind `~/.local/bin/odeyoh toggle` to a COSMIC shortcut (e.g. `Super+Alt+D`).
+
+For foreground development:
+
+```sh
 export ODEYOH_MODEL_CACHE=/tmp/opencode/models
 cargo run -p odeyohd -- --lang en
-
-# terminal 2: bind this command to a COSMIC shortcut
 cargo run -p odeyoh-cli -- toggle
-
 cargo run -p odeyoh-cli -- status
 cargo run -p odeyoh-cli -- shutdown
 ```
 
 The daemon opens the microphone only while recording and delivers through the
 same input-method-v2 / virtual-keyboard fallback as `listen --sink wayland`.
-Full instructions, including the COSMIC shortcut steps, are in
-[docs/DAEMON.md](docs/DAEMON.md).
+Full instructions, including the COSMIC shortcut steps and install-script
+options, are in [docs/DAEMON.md](docs/DAEMON.md).
 
 ## Development and releases
 

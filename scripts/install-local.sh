@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+# Build, install and start odeyohd as a systemd user service (Linux local install).
+#
+# Default: release build -> ~/.local/bin/{odeyohd,odeyoh} -> systemd user unit ->
+# enable + restart service -> ensure Parakeet model is installed.
+
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/install-local.sh [options]
+
+Build, install and start odeyohd as a systemd user service.
+
+Options:
+  --prefix DIR        Install binaries under DIR/bin (default: ~/.local)
+  --lang en|es        Daemon language (default: en)
+  --model-cache DIR   Persist DIR in ~/.config/odeyoh/odeyohd.env
+  --whisper           Build/install the optional Whisper engine feature
+  --skip-model        Do not download Parakeet if it is missing
+  --skip-build        Use existing target/release binaries
+  --unit-dir DIR      systemd user unit directory (default: ~/.config/systemd/user)
+  --config-dir DIR    odeyoh config directory (default: ~/.config/odeyoh)
+  --no-start          Install files only; do not call systemctl
+  --uninstall         Stop/disable service, remove unit + binaries (keeps models/env)
+  -h, --help          Show this help
+EOF
+}
+
+prefix="${HOME}/.local"
+lang="en"
+model_cache_arg=""
+whisper=0
+skip_model=0
+skip_build=0
+no_start=0
+uninstall=0
+unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/odeyoh"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --prefix)
+      prefix="${2:?--prefix needs a directory}"
+      shift 2
+      ;;
+    --lang)
+      lang="${2:?--lang needs en or es}"
+      shift 2
+      ;;
+    --model-cache)
+      model_cache_arg="${2:?--model-cache needs a directory}"
+      shift 2
+      ;;
+    --whisper)
+      whisper=1
+      shift
+      ;;
+    --skip-model)
+      skip_model=1
+      shift
+      ;;
+    --skip-build)
+      skip_build=1
+      shift
+      ;;
+    --unit-dir)
+      unit_dir="${2:?--unit-dir needs a directory}"
+      shift 2
+      ;;
+    --config-dir)
+      config_dir="${2:?--config-dir needs a directory}"
+      shift 2
+      ;;
+    --no-start)
+      no_start=1
+      shift
+      ;;
+    --uninstall)
+      uninstall=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "error: unknown option: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+case "${lang}" in
+  en|es) ;;
+  *)
+    echo "error: --lang must be en or es" >&2
+    exit 2
+    ;;
+esac
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+bin_dir="${prefix}/bin"
+unit_path="${unit_dir}/odeyohd.service"
+env_path="${config_dir}/odeyohd.env"
+socket_path="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/odeyoh/odeyohd.sock"
+
+if (( uninstall )); then
+  if (( ! no_start )); then
+    systemctl --user disable --now odeyohd.service >/dev/null 2>&1 || true
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+  fi
+  rm -f "${unit_path}" "${bin_dir}/odeyohd" "${bin_dir}/odeyoh"
+  echo "Removed ${bin_dir}/odeyohd, ${bin_dir}/odeyoh and ${unit_path} (models and ${env_path} kept)."
+  exit 0
+fi
+
+if [[ ! -f "${repo_root}/Cargo.toml" ]]; then
+  echo "error: run this script from an odeyoh repository checkout" >&2
+  exit 1
+fi
+
+if (( ! skip_build )); then
+  command -v cargo >/dev/null || {
+    echo "error: cargo not found in PATH" >&2
+    exit 1
+  }
+  echo "Building release binaries..."
+  (
+    cd "${repo_root}"
+    if (( whisper )); then
+      cargo build --release --locked -p odeyohd --features whisper
+      cargo build --release --locked -p odeyoh-cli --features whisper
+    else
+      cargo build --release --locked -p odeyohd -p odeyoh-cli
+    fi
+  )
+fi
+
+src_bin="${repo_root}/target/release"
+if [[ ! -x "${src_bin}/odeyohd" || ! -x "${src_bin}/odeyoh" ]]; then
+  echo "error: release binaries missing in ${src_bin}; run without --skip-build" >&2
+  exit 1
+fi
+
+mkdir -p "${bin_dir}" "${unit_dir}" "${config_dir}"
+install -m 0755 "${src_bin}/odeyohd" "${bin_dir}/odeyohd"
+install -m 0755 "${src_bin}/odeyoh" "${bin_dir}/odeyoh"
+
+if [[ -n "${model_cache_arg}" ]]; then
+  model_cache_arg="$(realpath -m -- "${model_cache_arg}")"
+  printf 'ODEYOH_MODEL_CACHE=%s\n' "${model_cache_arg}" > "${env_path}"
+  chmod 0600 "${env_path}"
+  echo "Wrote ${env_path} (ODEYOH_MODEL_CACHE=${model_cache_arg})"
+fi
+
+# Determine which cache the service will use for the Parakeet check.
+model_cache=""
+if [[ -n "${model_cache_arg}" ]]; then
+  model_cache="${model_cache_arg}"
+elif [[ -f "${env_path}" ]]; then
+  model_cache="$(sed -n 's/^ODEYOH_MODEL_CACHE=//p' "${env_path}" | tail -n 1 | tr -d '"')"
+fi
+if [[ -z "${model_cache}" ]]; then
+  model_cache="${XDG_CACHE_HOME:-${HOME}/.cache}/odeyoh/models"
+fi
+
+if [[ ! -f "${model_cache}/parakeet-tdt-0.6b-v3-int8/encoder-model.int8.onnx" ]]; then
+  if (( skip_model )); then
+    echo "warning: Parakeet model not found in ${model_cache}; run '${bin_dir}/odeyoh models install parakeet' or pass --model-cache." >&2
+  else
+    echo "Parakeet model not found in ${model_cache}; downloading (~478 MB)..."
+    ODEYOH_MODEL_CACHE="${model_cache}" "${bin_dir}/odeyoh" models install parakeet
+  fi
+fi
+
+if (( whisper )) && [[ ! -f "${model_cache}/whisper-large-v3-turbo-q5_0/ggml-large-v3-turbo-q5_0.bin" ]]; then
+  echo "note: optional Whisper model is not installed; run '${bin_dir}/odeyoh models install whisper' to use --engine whisper."
+fi
+
+template="${repo_root}/contrib/systemd/odeyohd.service"
+if [[ ! -f "${template}" ]]; then
+  echo "error: missing systemd unit template at ${template}" >&2
+  exit 1
+fi
+sed "s|^ExecStart=.*|ExecStart=${bin_dir}/odeyohd --lang ${lang}|" "${template}" > "${unit_path}"
+if [[ "${config_dir}" != "${XDG_CONFIG_HOME:-${HOME}/.config}/odeyoh" ]]; then
+  sed -i "s|^EnvironmentFile=.*|EnvironmentFile=-${env_path}|" "${unit_path}"
+fi
+chmod 0644 "${unit_path}"
+
+echo "Installed ${bin_dir}/odeyohd, ${bin_dir}/odeyoh and ${unit_path}"
+
+if (( no_start )); then
+  echo "Skipping systemctl (--no-start)."
+  exit 0
+fi
+
+command -v systemctl >/dev/null || {
+  echo "error: systemctl not found; the files were installed but the service was not started" >&2
+  exit 1
+}
+
+# A foreground daemon from before the service existed would hold the socket.
+if [[ -S "${socket_path}" ]] && ! systemctl --user is-active --quiet odeyohd.service 2>/dev/null; then
+  "${bin_dir}/odeyoh" shutdown >/dev/null 2>&1 || true
+  sleep 0.5
+fi
+
+systemctl --user daemon-reload
+systemctl --user enable odeyohd.service >/dev/null
+systemctl --user restart odeyohd.service
+
+for _ in $(seq 1 50); do
+  if [[ -S "${socket_path}" ]] && "${bin_dir}/odeyoh" status >/dev/null 2>&1; then
+    echo "odeyohd is running; status: $("${bin_dir}/odeyoh" status)"
+    echo "Bind a desktop shortcut (e.g. COSMIC Super+Alt+D) to: ${bin_dir}/odeyoh toggle"
+    exit 0
+  fi
+  sleep 0.1
+done
+
+echo "error: odeyohd did not become ready; inspect: journalctl --user -u odeyohd.service -n 50" >&2
+systemctl --user status odeyohd.service --no-pager -l >&2 || true
+exit 1
