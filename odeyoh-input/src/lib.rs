@@ -18,6 +18,10 @@ use std::io::{self, Write};
 
 use odeyoh_core::{SinkError, TextSink};
 
+mod wayland;
+
+pub use wayland::{InputError, MAX_COMMIT_BYTES, WaylandInputMethod, chunk_text};
+
 /// Write delivered text to any [`Write`] implementation.
 #[derive(Debug)]
 pub struct WriterSink<W: Write> {

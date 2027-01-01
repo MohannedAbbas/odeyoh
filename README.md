@@ -26,11 +26,17 @@ will change as external consumers appear.
   `ODEYOH_WHISPER_MODEL`.
 - Graceful Ctrl-C: continuous `listen` flushes the in-progress utterance before
   exiting.
-- Stdout/file-style sinks (`odeyoh-input`); desktop delivery is future work.
+- **Native Wayland text delivery** through `zwp_input_method_v2`
+  (`odeyoh-input::WaylandInputMethod`): `odeyoh deliver` commits text into the
+  focused text input; `odeyoh listen --sink wayland` sends transcripts there
+  instead of stdout. Works on compositors exposing
+  `zwp_input_method_manager_v2` (COSMIC, wlroots-family).
+- Stdout/file-style sinks (`odeyoh-input`).
 - A CLI over all of the above: `odeyoh transcribe`, `odeyoh report`,
-  `odeyoh listen`, `odeyoh devices` and `odeyoh models`.
+  `odeyoh listen`, `odeyoh deliver`, `odeyoh devices` and `odeyoh models`.
 
-Not yet: daemon, IBus/Fcitx/portal/wlroots adapters, GTK settings app, a
+Not yet: daemon, IBus/Fcitx/portal/GNOME/KDE backends, virtual-keyboard
+fallback for apps/terminals without input-method support, GTK settings app, a
 catalog/download entry for Whisper, true streaming pre-edit. A live-microphone
 check passed on 2026-12-31 (48 kHz stereo, English and Spanish with real
 Parakeet). A T2 nightly workflow runs real Parakeet and Whisper model tests.
@@ -118,6 +124,40 @@ cargo run -p odeyoh-cli -- listen --lang en --once
 cargo run -p odeyoh-cli -- listen --lang es --engine fake \
   --fake-transcript "hola mundo" --once
 ```
+
+## Wayland text delivery (COSMIC / wlroots)
+
+`odeyoh-input::WaylandInputMethod` binds `zwp_input_method_manager_v2`, waits
+for the compositor to activate it for a focused text input, and commits UTF-8
+text with `commit_string` + `commit` (in <=4000-byte UTF-8-safe chunks). No
+clipboard, no synthetic keystrokes, no external helper.
+
+Quick test (`deliver` waits up to 5 s for you to focus a compatible text field):
+
+```sh
+cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" --wait-ms 5000
+# then click into a text field within 5 seconds; on success it prints: delivered
+```
+
+Full dictation into the focused field:
+
+```sh
+# install/select a model as above, then:
+cargo run -p odeyoh-cli -- listen --lang es --once --sink wayland
+# click into a text field, speak one utterance, and wait for it to be inserted
+```
+
+Safe diagnostic without inserting text:
+
+```sh
+cargo run -p odeyoh-input --example wayland_probe
+```
+
+**Limit:** `zwp_input_method_v2` only delivers when the focused client supports
+the Wayland input-method protocol (text-input-v3, e.g. browsers, GTK/Qt text
+fields, COSMIC apps). Terminals and apps without input-method support do not
+activate it; GNOME/KDE (IBus/Fcitx/portal) and a virtual-keyboard fallback are
+later slices.
 
 Offline evaluation from a predictions JSON object (fixture id → hypothesis):
 

@@ -19,6 +19,7 @@ use odeyoh_core::{
     AsrEngine, AsrError, Language, SinkError, TextSink, Transcript, TranscriptionRequest,
 };
 use odeyoh_eval::{Fixture, FixtureManifest, FixtureVerdict, ManifestError, Metrics};
+use odeyoh_input::WaylandInputMethod;
 use odeyoh_models::{InstallPhase, ModelError, ModelStore, catalog, find_model};
 use odeyoh_text::{TextOptions, TextPipeline};
 use serde::Serialize;
@@ -43,6 +44,27 @@ enum Command {
     Devices,
     /// Manage locally cached ASR models
     Models(ModelsArgs),
+    /// Commit text into the focused Wayland text input (input-method-v2)
+    Deliver(DeliverArgs),
+}
+
+#[derive(Debug, Args)]
+struct DeliverArgs {
+    /// Text to insert at the cursor
+    #[arg(long)]
+    text: String,
+
+    /// How long to wait for an active Wayland text input, in milliseconds
+    #[arg(long, default_value_t = 5_000)]
+    wait_ms: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum SinkChoice {
+    /// Write transcripts to stdout
+    Stdout,
+    /// Commit transcripts into the focused Wayland text input (input-method-v2)
+    Wayland,
 }
 
 #[derive(Debug, Args)]
@@ -153,6 +175,10 @@ struct ListenArgs {
     /// Input device id from `odeyoh devices` (default: system default input)
     #[arg(long)]
     device: Option<String>,
+
+    /// Where finalized transcripts go
+    #[arg(long, value_enum, default_value_t = SinkChoice::Stdout)]
+    sink: SinkChoice,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -278,6 +304,7 @@ fn run(cli: Cli) -> Result<(), CliError> {
         Command::Listen(args) => listen(args),
         Command::Devices => devices(),
         Command::Models(args) => models(args),
+        Command::Deliver(args) => deliver(args),
     }
 }
 
@@ -683,9 +710,9 @@ fn audio_runtime(error: odeyoh_audio::AudioError) -> CliError {
 
 fn listen(args: ListenArgs) -> Result<(), CliError> {
     let mut engine = make_engine(args.engine, args.model, args.fake_transcript)?;
+    let mut sink = build_sink(args.sink)?;
     let (capture, receiver) = start_input(args.device.as_deref()).map_err(audio_runtime)?;
     let format = capture.format();
-    let mut sink = odeyoh_input::stdout();
     let options = ListenOptions {
         language: args.lang,
         spoken_punctuation: args.spoken_punctuation,
@@ -747,6 +774,46 @@ fn run_capture_loop(
     }
 
     processor.flush()?;
+    Ok(())
+}
+
+enum OutputSink {
+    Stdout(odeyoh_input::StdoutSink),
+    Wayland(WaylandInputMethod),
+}
+
+impl TextSink for OutputSink {
+    fn deliver(&mut self, text: &str) -> Result<(), SinkError> {
+        match self {
+            Self::Stdout(sink) => sink.deliver(text),
+            Self::Wayland(sink) => sink.deliver(text),
+        }
+    }
+}
+
+fn build_sink(choice: SinkChoice) -> Result<OutputSink, CliError> {
+    match choice {
+        SinkChoice::Stdout => Ok(OutputSink::Stdout(odeyoh_input::stdout())),
+        SinkChoice::Wayland => WaylandInputMethod::connect()
+            .map(OutputSink::Wayland)
+            .map_err(|error| {
+                CliError::Config(format!("Wayland text delivery is unavailable: {error}"))
+            }),
+    }
+}
+
+fn deliver(args: DeliverArgs) -> Result<(), CliError> {
+    let mut sink = build_sink(SinkChoice::Wayland)?;
+    let OutputSink::Wayland(wayland) = &mut sink else {
+        unreachable!("deliver always uses the Wayland sink");
+    };
+
+    wayland
+        .commit_text(&args.text, Duration::from_millis(args.wait_ms))
+        .map_err(|error| CliError::Config(format!("text delivery failed: {error}")))?;
+
+    let mut stdout = odeyoh_input::stdout();
+    stdout.deliver("delivered")?;
     Ok(())
 }
 

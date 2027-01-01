@@ -39,13 +39,36 @@ cargo run -p odeyoh-cli -- models verify parakeet
 cargo run -p odeyoh-cli -- transcribe ../fixtures/audio/en/jfk.wav --lang en --engine parakeet
 ```
 
+## Deliver (Wayland input-method-v2)
+
+```text
+odeyoh deliver --text <TEXT> [--wait-ms 5000]
+```
+
+Connects to the Wayland display, binds `zwp_input_method_manager_v2`, waits up
+to `--wait-ms` for a focused text input to activate the input method, commits
+the UTF-8 text in <=4000-byte chunks, then prints `delivered`. On failure it
+exits 1 with the reason (for example, `no active text input using the Wayland
+input method`).
+
+A focused client must support the Wayland input-method protocol (text-input-v3)
+for the commit to apply. Terminals and apps without input-method support do not
+activate it. This backend targets compositors exposing
+`zwp_input_method_manager_v2` (COSMIC, wlroots-family); GNOME/KDE need IBus/
+Fcitx/portal backends later.
+
+```sh
+# start this, then click into a compatible text field within 5 seconds
+cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" --wait-ms 5000
+```
+
 ## Listen and devices
 
 ```text
 odeyoh devices
 odeyoh listen [--lang en|es] [--engine auto|parakeet|whisper|fake] [--model <PATH>]
               [--fake-transcript <TEXT>] [--spoken-punctuation] [--once]
-              [--device <ID>]
+              [--device <ID>] [--sink stdout|wayland]
 ```
 
 `listen` opens the system default input (or `--device` from `odeyoh devices`),
@@ -54,12 +77,19 @@ each finalized utterance to canonical 16 kHz mono, transcribes it and writes the
 processed text to stdout. `--once` exits after the first utterance; otherwise
 Ctrl-C triggers a graceful stop: the capture loop breaks, the in-progress
 utterance is flushed/transcribed, and the process exits 0. Status and stream
-errors go to stderr so stdout stays clean for pipelines.
+errors go to stderr so stdout stays clean for pipelines. `--sink wayland` commits each finalized transcript into
+the focused Wayland text input via `odeyoh-input::WaylandInputMethod` instead
+of stdout (wait up to 2 s for activation at delivery time).
 
 The capture + segmentation + transcription loop is covered by fast tests with
 synthetic audio and a recording engine. A live microphone check passed on
 2026-12-31 with 48 kHz stereo input: English and Spanish were transcribed
 accurately by real Parakeet.
+
+```sh
+# dictate into the focused Wayland text field
+cargo run -p odeyoh-cli -- listen --lang es --once --sink wayland
+```
 
 Examples:
 

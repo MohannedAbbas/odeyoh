@@ -1,0 +1,47 @@
+use std::process::{Command, Output};
+
+fn run_without_wayland(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_odeyoh"))
+        .env_remove("ODEYOH_MODEL_DIR")
+        .env_remove("ODEYOH_MODEL_CACHE")
+        .env("WAYLAND_DISPLAY", "odeyoh-definitely-not-a-wayland-socket")
+        .args(args)
+        .output()
+        .expect("run odeyoh binary")
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8(output.stderr.clone()).expect("stderr utf8")
+}
+
+#[test]
+fn deliver_reports_a_wayland_connection_failure() {
+    let output = run_without_wayland(&["deliver", "--text", "hola"]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let error = stderr(&output);
+    assert!(error.contains("Wayland"), "{error}");
+    assert!(error.contains("failed to connect"), "{error}");
+}
+
+#[test]
+fn listen_with_wayland_sink_fails_before_opening_the_microphone_when_wayland_is_unavailable() {
+    let output = run_without_wayland(&[
+        "listen",
+        "--lang",
+        "es",
+        "--engine",
+        "fake",
+        "--fake-transcript",
+        "hola",
+        "--sink",
+        "wayland",
+        "--once",
+    ]);
+
+    assert_eq!(output.status.code(), Some(1));
+    let error = stderr(&output);
+    assert!(error.contains("Wayland"), "{error}");
+    assert!(!error.contains("listening on"), "{error}");
+}

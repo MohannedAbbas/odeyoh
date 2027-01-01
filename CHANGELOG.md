@@ -36,6 +36,14 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   `--model <FILE>` or `ODEYOH_WHISPER_MODEL`, gated real-model threshold tests.
 - T2 nightly GitHub Actions workflow for real Parakeet and Whisper tests, with
   model caching and pinned Whisper checksum.
+- Wayland text delivery backend in `odeyoh-input`: `WaylandInputMethod` using
+  `zwp_input_method_v2` (`commit_string` + `commit`, serial from `done`
+  events), UTF-8-safe 4000-byte chunking, activation wait with timeout, and
+  `TextSink` implementation (2 s wait). Tested chunking + error paths; probe
+  connects to COSMIC and binds `zwp_input_method_manager_v2`.
+- CLI `odeyoh deliver --text <TEXT> [--wait-ms N]` and
+  `odeyoh listen --sink stdout|wayland`. `listen --sink wayland` builds the sink
+  before opening the microphone so unsupported Wayland sessions fail early.
 - `odeyoh-asr`: `ParakeetEngine` adapter (int8 ONNX via `transcribe-rs`) with
   model/threshold tests and a real-model test gated by `ODEYOH_MODEL_CACHE`.
 - `odeyoh-text`: English/Spanish deterministic pipeline, spoken punctuation,
