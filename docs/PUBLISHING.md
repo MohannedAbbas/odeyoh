@@ -6,7 +6,7 @@ is no separate manual publish workflow.
 ## Trigger
 
 - **GitHub Release published** (`release: types: [published]`): verifies that
-  the tag matches the workspace version (`v0.1.0` -> `0.1.0`), runs the full
+  the tag matches the workspace version (`v0.2.0` -> `0.2.0`), runs the full
   fast suite, then publishes every crate.
 - **Manual `workflow_dispatch`** from `main`: useful for a first publish or a
   re-run; skips the release-tag check.
@@ -60,9 +60,9 @@ After the release PR is merged and `main` is green:
 ```sh
 git switch main
 git pull --ff-only
-git tag -a v0.1.0 -m "odeyoh v0.1.0"
-git push origin v0.1.0
-gh release create v0.1.0 --generate-notes
+git tag -a v0.2.0 -m "odeyoh v0.2.0"
+git push origin v0.2.0
+gh release create v0.2.0 --generate-notes
 ```
 
 The release triggers CD. Version bumps happen in `[workspace.package] version`

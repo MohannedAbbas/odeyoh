@@ -59,6 +59,45 @@ fn publish_order_covers_every_workspace_member_exactly_once() {
 }
 
 #[test]
+fn workspace_dependency_versions_match_the_workspace_version() {
+    let root = read_toml(workspace_root().join("Cargo.toml"));
+    let version = root["workspace"]["package"]["version"]
+        .as_str()
+        .expect("workspace.package.version");
+    let dependencies = root["workspace"]["dependencies"]
+        .as_table()
+        .expect("workspace.dependencies");
+    let mut mismatches = Vec::new();
+
+    for member in root["workspace"]["members"]
+        .as_array()
+        .expect("workspace.members")
+    {
+        let member = member.as_str().expect("member string");
+        // Leaf packages such as the CLI binary are workspace members but are
+        // not listed in `[workspace.dependencies]`.
+        let Some(spec) = dependencies.get(member) else {
+            continue;
+        };
+        let pinned = spec
+            .get("version")
+            .and_then(Value::as_str)
+            .unwrap_or_else(|| panic!("missing version for workspace dependency {member}"));
+        if pinned != version {
+            mismatches.push(format!(
+                "{member} is pinned to {pinned}, workspace version is {version}"
+            ));
+        }
+    }
+
+    assert!(
+        mismatches.is_empty(),
+        "workspace dependency versions must match workspace.package.version:\n{}",
+        mismatches.join("\n")
+    );
+}
+
+#[test]
 fn every_workspace_dependency_is_published_before_its_dependent() {
     let root = workspace_root();
     let order = publish_order();
