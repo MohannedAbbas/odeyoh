@@ -78,6 +78,9 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 - Systemd user unit `contrib/systemd/odeyohd.service` plus install/run
   instructions in `docs/DAEMON.md` (graphical-session target, restart on
   failure, optional `~/.config/odeyoh/odeyohd.env`).
+- Manual systemd user service check (user-confirmed, 2027-01-01, COSMIC):
+  `odeyohd.service` enabled/running; COSMIC shortcut dictation worked
+  perfectly after pointing `ODEYOH_MODEL_CACHE` at the real model cache.
 - Wayland text delivery backend in `odeyoh-input`: `WaylandInputMethod` using
   `zwp_input_method_v2` (`commit_string` + `commit`, serial from `done`
   events), UTF-8-safe 4000-byte chunking, activation wait with timeout, and

@@ -92,8 +92,8 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] Manual daemon/hotkey check (2026-12-31, user, COSMIC): PR #6 merged; resident `odeyohd` + COSMIC shortcut bound to `odeyoh toggle` passed manual dictation test; user confirmed "manual test passed".
 - [x] Systemd user unit `contrib/systemd/odeyohd.service` + `docs/DAEMON.md` install/run instructions (graphical-session target, Restart=on-failure, optional env file).
 - [x] Focus guard: `odeyoh-input::FocusToken` (IME activation generation), `commit_text_if_focused` refuses delivery on focus change, `odeyohd::DictationSink` passes the token captured at Start to delivery; daemon tests cover capture-at-start and focus-failure stop/report. Non-IME terminal-to-terminal focus remains unguarded.
-- [ ] **Manual check (next):** install/start the systemd user service (`systemctl --user enable --now odeyohd.service`) and repeat the COSMIC shortcut dictation; verify service survives restart and focus guard behavior.
-- [ ] Then: IBus/Fcitx/portal for GNOME/KDE, Whisper catalog/download entry, version bump + publish `odeyohd`/updated CLI (0.2.0), coverage/semver gates, reference app.
+- [x] Manual systemd user service check (2027-01-01, user, COSMIC): service enabled/active, COSMIC shortcut dictation worked perfectly after fixing the env file (`ODEYOH_MODEL_CACHE` had been written empty; now points at a real cache).
+- [ ] Next engineering slice: IBus/Fcitx/portal backends for GNOME/KDE, then Whisper catalog/download entry, version bump + publish `odeyohd`/updated CLI (0.2.0), coverage/semver gates, reference app.
 - [ ] Docs.rs/publish dry-run, semver/coverage gates, T2 nightly workflow.
 
 ---

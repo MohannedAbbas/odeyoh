@@ -115,4 +115,5 @@ terminals/non-IME apps).
 - Fast tests cover the protocol, socket lifecycle, daemon state machine,
   capture failure, stop-flush, cancel, focus-token capture/failure, and binary
   start/status/shutdown with a fake engine. The live COSMIC shortcut check
-  passed manually on 2026-12-31.
+  passed manually on 2026-12-31, and the systemd user service + shortcut check
+  passed on 2027-01-01.
