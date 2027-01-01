@@ -8,18 +8,23 @@ odeyoh transcribe <WAV> [--lang en|es] [--engine auto|parakeet|whisper|fake]
                   [--spoken-punctuation] [--json]
 ```
 
-`--engine whisper` is available in builds with `--features whisper` and takes
-a whisper.cpp GGML `.bin` file via `--model <FILE>` or `ODEYOH_WHISPER_MODEL`.
-`--engine auto` currently selects Parakeet only.
+`--engine whisper` is available in builds with `--features whisper`; after
+`odeyoh models install whisper` it auto-discovers the cached GGML `.bin`.
+`--model <FILE>` or `ODEYOH_WHISPER_MODEL` still override. `--engine auto`
+currently selects Parakeet only.
 
 ## Models
 
 ```text
 odeyoh models list
-odeyoh models install [parakeet]
-odeyoh models verify [parakeet]
-odeyoh models path [parakeet]
+odeyoh models install [parakeet|whisper]
+odeyoh models verify [parakeet|whisper]
+odeyoh models path [parakeet|whisper]
 ```
+
+`models install whisper` downloads the pinned 574 MB GGML file and stores it as
+`<cache>/whisper-large-v3-turbo-q5_0/ggml-large-v3-turbo-q5_0.bin`;
+`models path whisper` prints that file path.
 
 `models install parakeet` downloads the pinned Parakeet archive (478 MB),
 verifies its SHA-256, extracts in a staging directory, verifies each model file

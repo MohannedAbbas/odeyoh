@@ -9,10 +9,14 @@ then atomically moved into the cache.
 | Id | Alias | License | Download | On disk |
 |---|---|---|---:|---:|
 | `parakeet-tdt-0.6b-v3-int8` | `parakeet` | CC-BY-4.0 | 478,517,071 B | 670,619,803 B |
+| `whisper-large-v3-turbo-q5_0` | `whisper` | MIT | 574,041,195 B | 574,041,195 B |
 
 The Parakeet spec pins the archive SHA-256 and the SHA-256 + size of every
 model file (`encoder-model.int8.onnx`, `decoder_joint-model.int8.onnx`,
-`nemo128.onnx`, `vocab.txt`, `config.json`).
+`nemo128.onnx`, `vocab.txt`, `config.json`) and uses the archive layout (tar.gz
+with a top-level model directory). Whisper is a single-file model: its pinned
+GGML `.bin` is verified and stored as
+`<cache>/whisper-large-v3-turbo-q5_0/ggml-large-v3-turbo-q5_0.bin`.
 
 ## Cache location
 
@@ -47,10 +51,11 @@ println!("{}", dir.display());
   rejected as unsafe archives.
 - Expected files are size- and SHA-256-verified before the staging directory is
   renamed into place. A failed install leaves no target directory.
-- `install_from_reader` accepts an already-local archive (for mirrors/offline
-  installs) and enforces the same checksums.
+- `install_from_reader` accepts an already-local archive/file (for
+  mirrors/offline installs) and enforces the same checksums.
 - `installed_model_dir` is a fast presence check; `verify` performs full
-  hashing.
+  hashing. `ModelSpec::artifact_path` returns the model directory for archives
+  and the GGML file path for single-file models.
 
 ```sh
 cargo test -p odeyoh-models

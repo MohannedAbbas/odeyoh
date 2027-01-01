@@ -19,11 +19,11 @@ will change as external consumers appear.
   spoken punctuation, Spanish `¿`/`¡` openers, user vocabulary (`odeyoh-text`).
 - WER/CER evaluation helpers and fixture manifest checking (`odeyoh-eval`).
 - Pinned model catalog, cache, checksum verification and installer
-  (`odeyoh-models`); Parakeet installs with `odeyoh models install parakeet`
-  and is then auto-discovered by `transcribe`, `report` and `listen`.
-- Optional Whisper adapter (`--features whisper`, `whisper-rs`); pass a
-  whisper.cpp GGML `.bin` file with `--engine whisper --model <FILE>` or
-  `ODEYOH_WHISPER_MODEL`.
+  (`odeyoh-models`): Parakeet installs with `odeyoh models install parakeet`;
+  optional Whisper installs with `odeyoh models install whisper`. Both are
+  auto-discovered by the CLI/daemon when the engine is selected.
+- Optional Whisper adapter (`--features whisper`, `whisper-rs`); `--model
+  <FILE>` or `ODEYOH_WHISPER_MODEL` still override the cached GGML file.
 - Graceful Ctrl-C: continuous `listen` flushes the in-progress utterance before
   exiting.
 - **Native Wayland text delivery** (`odeyoh-input`):
@@ -45,8 +45,7 @@ will change as external consumers appear.
 The daemon also ships a systemd user unit (`contrib/systemd/odeyohd.service`)
 and guards focus changes for IME-aware Wayland inputs. Not yet:
 IBus/Fcitx/portal backends for GNOME/KDE, focus locking between two non-IME
-terminals, GTK settings app, a catalog/download entry for Whisper, true
-streaming pre-edit. A live-microphone check passed on 2026-12-31 (48 kHz
+terminals, GTK settings app, true streaming pre-edit. A live-microphone check passed on 2026-12-31 (48 kHz
 stereo, English and Spanish with real Parakeet), and the Wayland input-method-v2
 and virtual-keyboard paths were verified live on COSMIC. A T2 nightly workflow
 runs real Parakeet and Whisper model tests.
@@ -105,12 +104,15 @@ cargo run -p odeyoh-cli -- transcribe fixtures/audio/en/jfk.wav \
   --lang en --engine parakeet --model /path/to/parakeet-tdt-0.6b-v3-int8
 ```
 
-Optional Whisper engine (requires `libclang-dev` + `cmake` to build):
+Optional Whisper engine (requires `libclang-dev` + `cmake` to build). Install
+the 574 MB model once, then it auto-discovers like Parakeet:
 
 ```sh
+cargo run -p odeyoh-cli -- models install whisper
 cargo run -p odeyoh-cli --features whisper -- transcribe fixtures/audio/es/lingualibre_buen_entendedor.wav \
-  --lang es --engine whisper \
-  --model /path/to/ggml-large-v3-turbo-q5_0.bin
+  --lang es --engine whisper
+# direct file override still works:
+#   --engine whisper --model /path/to/ggml-large-v3-turbo-q5_0.bin
 ```
 
 Evaluate all fixtures with real Parakeet against the manifest ceilings:

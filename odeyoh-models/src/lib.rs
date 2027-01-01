@@ -32,6 +32,10 @@ use thiserror::Error;
 pub const PARAKEET_ALIAS: &str = "parakeet";
 /// Full catalog id for the Parakeet model directory.
 pub const PARAKEET_V3_INT8_ID: &str = "parakeet-tdt-0.6b-v3-int8";
+/// Short alias for the Whisper model.
+pub const WHISPER_ALIAS: &str = "whisper";
+/// Full catalog id for the Whisper GGML model.
+pub const WHISPER_V3_TURBO_Q5_0_ID: &str = "whisper-large-v3-turbo-q5_0";
 
 /// One file inside an installed model directory.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,6 +46,15 @@ pub struct ModelFile {
     pub sha256: String,
     /// Expected size in bytes.
     pub size: u64,
+}
+
+/// How the downloaded artifact is laid out on disk.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ModelLayout {
+    /// A tar.gz archive whose entries live under a top-level `<model-id>/` directory.
+    Archive,
+    /// A single downloaded file stored as `<cache>/<model-id>/<file>`.
+    SingleFile { file: String },
 }
 
 /// A curated, checksum-pinned model.
@@ -55,6 +68,7 @@ pub struct ModelSpec {
     pub archive_size: u64,
     pub license: String,
     pub source_url: String,
+    pub layout: ModelLayout,
     pub files: Vec<ModelFile>,
 }
 
@@ -62,6 +76,24 @@ impl ModelSpec {
     /// Total size of the verified model files on disk.
     pub fn installed_size(&self) -> u64 {
         self.files.iter().map(|file| file.size).sum()
+    }
+
+    /// Path passed to the engine (`--model`). Archive-based models use the
+    /// model directory; single-file models use the file inside it.
+    pub fn artifact_path(&self, model_dir: &Path) -> PathBuf {
+        match &self.layout {
+            ModelLayout::Archive => model_dir.to_path_buf(),
+            ModelLayout::SingleFile { file } => model_dir.join(file),
+        }
+    }
+
+    /// Short CLI alias, if the model has one.
+    pub fn alias(&self) -> Option<&'static str> {
+        match self.id.as_str() {
+            PARAKEET_V3_INT8_ID => Some(PARAKEET_ALIAS),
+            WHISPER_V3_TURBO_Q5_0_ID => Some(WHISPER_ALIAS),
+            _ => None,
+        }
     }
 
     /// NVIDIA Parakeet TDT 0.6B v3 int8 ONNX export.
@@ -77,6 +109,7 @@ impl ModelSpec {
             archive_size: 478_517_071,
             license: "CC-BY-4.0".to_owned(),
             source_url: "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3".to_owned(),
+            layout: ModelLayout::Archive,
             files: vec![
                 ModelFile {
                     path: "encoder-model.int8.onnx".to_owned(),
@@ -111,17 +144,46 @@ impl ModelSpec {
             ],
         }
     }
+
+    /// Whisper large-v3-turbo q5_0 GGML model for the optional `whisper` engine.
+    pub fn whisper_v3_turbo_q5_0() -> Self {
+        let file = "ggml-large-v3-turbo-q5_0.bin".to_owned();
+        Self {
+            id: WHISPER_V3_TURBO_Q5_0_ID.to_owned(),
+            name: "Whisper large-v3-turbo (q5_0 GGML)".to_owned(),
+            description: "Multilingual Whisper turbo model for the optional feature-gated whisper engine."
+                .to_owned(),
+            archive_url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin"
+                .to_owned(),
+            archive_sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"
+                .to_owned(),
+            archive_size: 574_041_195,
+            license: "MIT".to_owned(),
+            source_url: "https://huggingface.co/ggerganov/whisper.cpp".to_owned(),
+            layout: ModelLayout::SingleFile { file: file.clone() },
+            files: vec![ModelFile {
+                path: file,
+                sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"
+                    .to_owned(),
+                size: 574_041_195,
+            }],
+        }
+    }
 }
 
 /// All curated models.
 pub fn catalog() -> Vec<ModelSpec> {
-    vec![ModelSpec::parakeet_v3_int8()]
+    vec![
+        ModelSpec::parakeet_v3_int8(),
+        ModelSpec::whisper_v3_turbo_q5_0(),
+    ]
 }
 
-/// Find a model by full id or short alias (`parakeet`).
+/// Find a model by full id or short alias (`parakeet`, `whisper`).
 pub fn find_model(id: &str) -> Result<ModelSpec, ModelError> {
     let wanted = match id {
         PARAKEET_ALIAS => PARAKEET_V3_INT8_ID,
+        WHISPER_ALIAS => WHISPER_V3_TURBO_Q5_0_ID,
         other => other,
     };
     catalog()
@@ -329,39 +391,62 @@ impl ModelStore {
         });
 
         let staging = Builder::new().prefix(".staging-").tempdir_in(&self.root)?;
-        let file = fs::File::open(archive_path)?;
-        let decoder = GzDecoder::new(file);
-        let mut archive = Archive::new(decoder);
+        let staged_model = staging.path().join(&spec.id);
 
-        for entry in archive.entries().map_err(archive_error)? {
-            let mut entry = entry.map_err(archive_error)?;
-            let entry_type = entry.header().entry_type();
-            if !(entry_type.is_file() || entry_type.is_dir()) {
-                return Err(ModelError::UnsafeArchive(format!(
-                    "unsupported tar entry type {entry_type:?}"
-                )));
+        match &spec.layout {
+            ModelLayout::Archive => {
+                let file = fs::File::open(archive_path)?;
+                let decoder = GzDecoder::new(file);
+                let mut archive = Archive::new(decoder);
+
+                for entry in archive.entries().map_err(archive_error)? {
+                    let mut entry = entry.map_err(archive_error)?;
+                    let entry_type = entry.header().entry_type();
+                    if !(entry_type.is_file() || entry_type.is_dir()) {
+                        return Err(ModelError::UnsafeArchive(format!(
+                            "unsupported tar entry type {entry_type:?}"
+                        )));
+                    }
+
+                    let path = entry.path().map_err(archive_error)?.into_owned();
+                    if !is_safe_relative(&path) {
+                        return Err(ModelError::UnsafeArchive(format!(
+                            "unsafe archive path `{}`",
+                            path.display()
+                        )));
+                    }
+
+                    let destination = staging.path().join(&path);
+                    if entry_type.is_dir() {
+                        fs::create_dir_all(&destination)?;
+                    } else {
+                        if let Some(parent) = destination.parent() {
+                            fs::create_dir_all(parent)?;
+                        }
+                        entry.unpack(&destination).map_err(archive_error)?;
+                    }
+                }
             }
-
-            let path = entry.path().map_err(archive_error)?.into_owned();
-            if !is_safe_relative(&path) {
-                return Err(ModelError::UnsafeArchive(format!(
-                    "unsafe archive path `{}`",
-                    path.display()
-                )));
-            }
-
-            let destination = staging.path().join(&path);
-            if entry_type.is_dir() {
-                fs::create_dir_all(&destination)?;
-            } else {
+            ModelLayout::SingleFile { file } => {
+                let relative = Path::new(file);
+                if !is_safe_relative(relative) {
+                    return Err(ModelError::UnsafeArchive(format!(
+                        "unsafe model file path `{file}`"
+                    )));
+                }
+                fs::create_dir_all(&staged_model)?;
+                let destination = staged_model.join(relative);
                 if let Some(parent) = destination.parent() {
                     fs::create_dir_all(parent)?;
                 }
-                entry.unpack(&destination).map_err(archive_error)?;
+                // The verified download already lives inside the cache root, so
+                // a rename into staging is atomic; fall back to a copy if the
+                // temporary location is on another filesystem.
+                if fs::rename(archive_path, &destination).is_err() {
+                    fs::copy(archive_path, &destination)?;
+                }
             }
         }
-
-        let staged_model = staging.path().join(&spec.id);
         progress(InstallProgress {
             phase: InstallPhase::VerifyingFiles,
             bytes_done: 0,

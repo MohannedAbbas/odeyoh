@@ -81,6 +81,12 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 - Manual systemd user service check (user-confirmed, 2027-01-01, COSMIC):
   `odeyohd.service` enabled/running; COSMIC shortcut dictation worked
   perfectly after pointing `ODEYOH_MODEL_CACHE` at the real model cache.
+- Whisper model catalog entry: `whisper-large-v3-turbo-q5_0` (alias `whisper`,
+  MIT, 574,041,195 B, pinned SHA-256) with single-file layout support in
+  `odeyoh-models`; `odeyoh models install/path/verify whisper`, auto-discovery
+  in `transcribe`/`listen`/`odeyohd` when `--engine whisper` is selected.
+  Verified fresh install, checksum verification, and real Whisper
+  transcription without `--model`.
 - Wayland text delivery backend in `odeyoh-input`: `WaylandInputMethod` using
   `zwp_input_method_v2` (`commit_string` + `commit`, serial from `done`
   events), UTF-8-safe 4000-byte chunking, activation wait with timeout, and

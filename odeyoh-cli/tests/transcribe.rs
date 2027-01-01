@@ -13,6 +13,7 @@ fn run(args: &[&str]) -> Output {
         .env_remove("ODEYOH_MODEL_DIR")
         .env_remove("ODEYOH_MODEL_CACHE")
         .env_remove("ODEYOH_WHISPER_MODEL")
+        .env("XDG_CACHE_HOME", "/nonexistent-odeyoh-test-cache")
         .args(args)
         .output()
         .expect("run odeyoh binary")

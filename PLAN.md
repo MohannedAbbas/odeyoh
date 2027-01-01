@@ -93,7 +93,8 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] Systemd user unit `contrib/systemd/odeyohd.service` + `docs/DAEMON.md` install/run instructions (graphical-session target, Restart=on-failure, optional env file).
 - [x] Focus guard: `odeyoh-input::FocusToken` (IME activation generation), `commit_text_if_focused` refuses delivery on focus change, `odeyohd::DictationSink` passes the token captured at Start to delivery; daemon tests cover capture-at-start and focus-failure stop/report. Non-IME terminal-to-terminal focus remains unguarded.
 - [x] Manual systemd user service check (2027-01-01, user, COSMIC): service enabled/active, COSMIC shortcut dictation worked perfectly after fixing the env file (`ODEYOH_MODEL_CACHE` had been written empty; now points at a real cache).
-- [ ] Next engineering slice: IBus/Fcitx/portal backends for GNOME/KDE, then Whisper catalog/download entry, version bump + publish `odeyohd`/updated CLI (0.2.0), coverage/semver gates, reference app.
+- [x] Whisper catalog + installer: `whisper-large-v3-turbo-q5_0` (alias `whisper`, MIT, pinned URL/SHA-256), `ModelLayout::SingleFile` for direct GGML files, `artifact_path`/alias metadata, CLI/daemon auto-discovery for `--engine whisper` (explicit `--model`/`ODEYOH_WHISPER_MODEL` still override); fresh 574 MB install + verification + real Whisper transcription without `--model` tested.
+- [ ] Next: version bump to 0.2.0 + release (publishes updated crates and the new `odeyohd`), then IBus/Fcitx/portal backends for GNOME/KDE, coverage/semver gates, reference app.
 - [ ] Docs.rs/publish dry-run, semver/coverage gates, T2 nightly workflow.
 
 ---

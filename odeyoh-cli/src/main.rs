@@ -568,15 +568,30 @@ fn make_engine(
 
 #[cfg(feature = "whisper")]
 fn make_whisper_engine(model: Option<PathBuf>) -> Result<Box<dyn AsrEngine>, CliError> {
-    let model_path = model
-        .or_else(|| env::var_os("ODEYOH_WHISPER_MODEL").filter(|value| !value.is_empty()).map(PathBuf::from))
-        .ok_or_else(|| {
-            CliError::Config(
-                "--engine whisper requires --model <FILE> or ODEYOH_WHISPER_MODEL (a whisper.cpp GGML .bin model)"
-                    .to_owned(),
-            )
-        })?;
-    Ok(Box::new(WhisperEngine::load(model_path)?))
+    Ok(Box::new(WhisperEngine::load(resolve_whisper_model_path(
+        model,
+    )?)?))
+}
+
+#[cfg(feature = "whisper")]
+fn resolve_whisper_model_path(explicit: Option<PathBuf>) -> Result<PathBuf, CliError> {
+    if let Some(path) = explicit {
+        return Ok(path);
+    }
+    if let Some(path) = env::var_os("ODEYOH_WHISPER_MODEL").filter(|value| !value.is_empty()) {
+        return Ok(PathBuf::from(path));
+    }
+
+    let spec = find_model("whisper")?;
+    let store = ModelStore::from_env()?;
+    let model_dir = store.installed_model_dir(&spec).ok_or_else(|| {
+        CliError::Config(format!(
+            "model `{}` is not installed in `{}`; run `odeyoh models install whisper` or pass --model <FILE> (a whisper.cpp GGML .bin model, or set ODEYOH_WHISPER_MODEL)",
+            spec.id,
+            store.root().display()
+        ))
+    })?;
+    Ok(spec.artifact_path(&model_dir))
 }
 
 #[cfg(not(feature = "whisper"))]
@@ -621,9 +636,10 @@ fn models(args: ModelsArgs) -> Result<(), CliError> {
                         "not installed"
                     };
                     format!(
-                        "{}  {}  alias=parakeet  license={}  download={:.0} MB  on-disk={:.0} MB  {}",
+                        "{}  {}  alias={}  license={}  download={:.0} MB  on-disk={:.0} MB  {}",
                         spec.id,
                         status,
+                        spec.alias().unwrap_or("-"),
                         spec.license,
                         spec.archive_size as f64 / 1_000_000.0,
                         spec.installed_size() as f64 / 1_000_000.0,
@@ -665,7 +681,8 @@ fn models(args: ModelsArgs) -> Result<(), CliError> {
         }
         ModelsCommand::Path { model } => {
             let spec = find_model(&model)?;
-            sink.deliver(&store.model_dir(&spec).display().to_string())?;
+            let artifact = spec.artifact_path(&store.model_dir(&spec));
+            sink.deliver(&artifact.display().to_string())?;
         }
     }
 
