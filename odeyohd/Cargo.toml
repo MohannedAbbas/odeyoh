@@ -1,0 +1,31 @@
+[package]
+name = "odeyohd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Resident dictation daemon and control socket for odeyoh"
+repository.workspace = true
+
+[[bin]]
+name = "odeyohd"
+path = "src/main.rs"
+
+[features]
+default = []
+whisper = ["odeyoh-asr/whisper"]
+
+[dependencies]
+clap.workspace = true
+odeyoh-asr.workspace = true
+odeyoh-audio.workspace = true
+odeyoh-core.workspace = true
+odeyoh-input.workspace = true
+odeyoh-models.workspace = true
+odeyoh-text.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

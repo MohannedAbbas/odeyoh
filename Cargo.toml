@@ -8,6 +8,7 @@ members = [
     "odeyoh-text",
     "odeyoh-eval",
     "odeyoh-input",
+    "odeyohd",
     "odeyoh-cli",
 ]
 
@@ -26,6 +27,7 @@ odeyoh-models = { path = "odeyoh-models", version = "0.1.0" }
 odeyoh-text = { path = "odeyoh-text", version = "0.1.0" }
 odeyoh-eval = { path = "odeyoh-eval", version = "0.1.0" }
 odeyoh-input = { path = "odeyoh-input", version = "0.1.0" }
+odeyohd = { path = "odeyohd", version = "0.1.0" }
 
 clap = { version = "4.5", features = ["derive"] }
 cpal = "0.18.2"

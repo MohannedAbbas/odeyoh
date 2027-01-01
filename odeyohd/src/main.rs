@@ -1,0 +1,241 @@
+use std::env;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use clap::{Parser, ValueEnum};
+use odeyoh_asr::ParakeetEngine;
+#[cfg(feature = "whisper")]
+use odeyoh_asr::WhisperEngine;
+use odeyoh_audio::{AudioError, CaptureHandle, start_input};
+use odeyoh_core::{AsrEngine, Language, SinkError, TextSink};
+use odeyoh_input::{StdoutSink, WaylandTextDelivery};
+use odeyoh_models::{ModelStore, find_model};
+use odeyohd::{
+    CaptureBackend, CaptureSession, Daemon, DaemonOptions, DaemonServer, default_socket_path,
+};
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "odeyohd",
+    version,
+    about = "Resident dictation daemon for odeyoh"
+)]
+struct Args {
+    /// Control socket path (default: $XDG_RUNTIME_DIR/odeyoh/odeyohd.sock)
+    #[arg(long)]
+    socket: Option<PathBuf>,
+
+    /// Recognition language hint: en or es
+    #[arg(long, default_value = "en")]
+    lang: Language,
+
+    /// ASR engine to use
+    #[arg(long, value_enum, default_value_t = EngineChoice::Auto)]
+    engine: EngineChoice,
+
+    /// Parakeet model directory (or set ODEYOH_MODEL_DIR) / Whisper GGML model file
+    #[arg(long)]
+    model: Option<PathBuf>,
+
+    /// Development/test only: transcript to return with --engine fake
+    #[arg(long)]
+    fake_transcript: Option<String>,
+
+    /// Convert spoken punctuation commands such as "comma" or "punto"
+    #[arg(long)]
+    spoken_punctuation: bool,
+
+    /// Input device id from `odeyoh devices` (default: system default input)
+    #[arg(long)]
+    device: Option<String>,
+
+    /// Where transcripts go (stdout is useful for debugging; wayland inserts into the focused app)
+    #[arg(long, value_enum, default_value_t = SinkChoice::Wayland)]
+    sink: SinkChoice,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum EngineChoice {
+    /// Use Parakeet from the local model cache
+    Auto,
+    /// NVIDIA Parakeet TDT 0.6B v3 (int8 ONNX)
+    Parakeet,
+    /// whisper.cpp GGML model (requires the `whisper` feature and --model <FILE>)
+    Whisper,
+    /// Deterministic development engine (requires --fake-transcript)
+    Fake,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum SinkChoice {
+    Stdout,
+    Wayland,
+}
+
+enum DaemonSink {
+    Stdout(StdoutSink),
+    Wayland(WaylandTextDelivery),
+}
+
+impl TextSink for DaemonSink {
+    fn deliver(&mut self, text: &str) -> Result<(), SinkError> {
+        match self {
+            Self::Stdout(sink) => sink.deliver(text),
+            Self::Wayland(sink) => sink.deliver(text),
+        }
+    }
+}
+
+#[derive(Default)]
+struct CpalCapture {
+    handle: Option<CaptureHandle>,
+}
+
+impl CaptureBackend for CpalCapture {
+    fn open(&mut self, device: Option<&str>) -> Result<CaptureSession, AudioError> {
+        self.handle = None;
+        let (handle, receiver) = start_input(device)?;
+        let sample_rate = handle.format().sample_rate;
+        self.handle = Some(handle);
+        Ok(CaptureSession::new(sample_rate, receiver))
+    }
+
+    fn close(&mut self) {
+        self.handle = None;
+    }
+}
+
+struct FakeEngine {
+    transcript: String,
+}
+
+impl AsrEngine for FakeEngine {
+    fn name(&self) -> &str {
+        "fake"
+    }
+
+    fn transcribe(
+        &mut self,
+        request: &odeyoh_core::TranscriptionRequest,
+    ) -> Result<odeyoh_core::Transcript, odeyoh_core::AsrError> {
+        if request.audio().is_empty() {
+            return Err(odeyoh_core::AsrError::EmptyAudio);
+        }
+        Ok(odeyoh_core::Transcript::new(
+            self.transcript.clone(),
+            Some(request.language()),
+        ))
+    }
+}
+
+fn main() -> ExitCode {
+    let args = Args::parse();
+    match run(args) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("error: {error}");
+            ExitCode::from(1)
+        }
+    }
+}
+
+fn run(args: Args) -> Result<(), String> {
+    let socket = match args.socket.clone() {
+        Some(path) => path,
+        None => default_socket_path().map_err(|error| error.to_string())?,
+    };
+
+    let engine = make_engine(&args)?;
+    let sink = make_sink(args.sink)?;
+    let options = DaemonOptions {
+        language: args.lang,
+        spoken_punctuation: args.spoken_punctuation,
+        device: args.device.clone(),
+    };
+
+    let mut daemon = Daemon::new(
+        engine,
+        Box::new(sink),
+        Box::new(CpalCapture::default()),
+        options,
+    );
+    let mut server = DaemonServer::bind(&socket).map_err(|error| error.to_string())?;
+    eprintln!(
+        "odeyohd listening on {} (lang {}); press Ctrl-C to stop",
+        socket.display(),
+        args.lang
+    );
+    server.run(&mut daemon).map_err(|error| error.to_string())
+}
+
+fn make_sink(choice: SinkChoice) -> Result<DaemonSink, String> {
+    match choice {
+        SinkChoice::Stdout => Ok(DaemonSink::Stdout(odeyoh_input::stdout())),
+        SinkChoice::Wayland => WaylandTextDelivery::connect()
+            .map(DaemonSink::Wayland)
+            .map_err(|error| format!("Wayland text delivery is unavailable: {error}")),
+    }
+}
+
+fn make_engine(args: &Args) -> Result<Box<dyn AsrEngine>, String> {
+    match args.engine {
+        EngineChoice::Fake => {
+            let transcript = args
+                .fake_transcript
+                .clone()
+                .ok_or_else(|| "--engine fake requires --fake-transcript <TEXT>".to_owned())?;
+            Ok(Box::new(FakeEngine { transcript }))
+        }
+        EngineChoice::Parakeet | EngineChoice::Auto => {
+            let model_dir = resolve_model_dir(args.model.clone())?;
+            ParakeetEngine::load(model_dir)
+                .map(|engine| Box::new(engine) as Box<dyn AsrEngine>)
+                .map_err(|error| error.to_string())
+        }
+        EngineChoice::Whisper => make_whisper_engine(args.model.clone()),
+    }
+}
+
+fn resolve_model_dir(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
+    if let Some(dir) = explicit {
+        return Ok(dir);
+    }
+    if let Some(dir) = env::var_os("ODEYOH_MODEL_DIR").filter(|value| !value.is_empty()) {
+        return Ok(PathBuf::from(dir));
+    }
+
+    let spec = find_model("parakeet").map_err(|error| error.to_string())?;
+    let store = ModelStore::from_env().map_err(|error| error.to_string())?;
+    store.installed_model_dir(&spec).ok_or_else(|| {
+        format!(
+            "model `{}` is not installed in `{}`; run `odeyoh models install parakeet` or pass --model <DIR>",
+            spec.id,
+            store.root().display()
+        )
+    })
+}
+
+#[cfg(feature = "whisper")]
+fn make_whisper_engine(model: Option<PathBuf>) -> Result<Box<dyn AsrEngine>, String> {
+    let path = model
+        .or_else(|| {
+            env::var_os("ODEYOH_WHISPER_MODEL")
+                .filter(|value| !value.is_empty())
+                .map(PathBuf::from)
+        })
+        .ok_or_else(|| {
+            "--engine whisper requires --model <FILE> or ODEYOH_WHISPER_MODEL (a whisper.cpp GGML .bin model)"
+                .to_owned()
+        })?;
+    WhisperEngine::load(path)
+        .map(|engine| Box::new(engine) as Box<dyn AsrEngine>)
+        .map_err(|error| error.to_string())
+}
+
+#[cfg(not(feature = "whisper"))]
+fn make_whisper_engine(_model: Option<PathBuf>) -> Result<Box<dyn AsrEngine>, String> {
+    Err(
+        "whisper engine support is not enabled in this build; rebuild with `cargo build -p odeyohd --features whisper`"
+            .to_owned(),
+    )
+}

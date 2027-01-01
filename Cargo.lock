@@ -1200,6 +1200,7 @@ dependencies = [
  "odeyoh-input",
  "odeyoh-models",
  "odeyoh-text",
+ "odeyohd",
  "serde",
  "serde_json",
  "tempfile",
@@ -1255,6 +1256,23 @@ version = "0.1.0"
 dependencies = [
  "odeyoh-core",
  "regex",
+]
+
+[[package]]
+name = "odeyohd"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "odeyoh-asr",
+ "odeyoh-audio",
+ "odeyoh-core",
+ "odeyoh-input",
+ "odeyoh-models",
+ "odeyoh-text",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.29",
 ]
 
 [[package]]

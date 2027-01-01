@@ -22,12 +22,17 @@ use odeyoh_eval::{Fixture, FixtureManifest, FixtureVerdict, ManifestError, Metri
 use odeyoh_input::{InputError, WaylandInputMethod, WaylandTextDelivery, WaylandVirtualKeyboard};
 use odeyoh_models::{InstallPhase, ModelError, ModelStore, catalog, find_model};
 use odeyoh_text::{TextOptions, TextPipeline};
+use odeyohd::{Command as DaemonCommand, ControlError, default_socket_path, send_command};
 use serde::Serialize;
 use thiserror::Error;
 
 #[derive(Debug, Parser)]
 #[command(name = "odeyoh", version, about = "Local speech-to-text for Linux")]
 struct Cli {
+    /// Control socket for talking to a running odeyohd
+    #[arg(long, global = true)]
+    socket: Option<PathBuf>,
+
     #[command(subcommand)]
     command: Command,
 }
@@ -46,6 +51,18 @@ enum Command {
     Models(ModelsArgs),
     /// Commit text into the focused Wayland text input (input-method-v2)
     Deliver(DeliverArgs),
+    /// Toggle dictation in a running odeyohd (bind this to a desktop shortcut)
+    Toggle,
+    /// Start dictation in a running odeyohd
+    Start,
+    /// Stop dictation and deliver the final utterance
+    Stop,
+    /// Cancel dictation in a running odeyohd, discarding buffered speech
+    Cancel,
+    /// Show whether odeyohd is idle or recording
+    Status,
+    /// Ask odeyohd to exit
+    Shutdown,
 }
 
 #[derive(Debug, Args)]
@@ -232,6 +249,12 @@ enum CliError {
     AudioRuntime(String),
 
     #[error(transparent)]
+    Control(#[from] ControlError),
+
+    #[error("odeyohd reported an error: {0}")]
+    DaemonError(String),
+
+    #[error(transparent)]
     Models(#[from] ModelError),
 
     #[error(transparent)]
@@ -312,14 +335,40 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: Cli) -> Result<(), CliError> {
-    match cli.command {
+    let Cli { socket, command } = cli;
+    match command {
         Command::Transcribe(args) => transcribe(args),
         Command::Report(args) => report(args),
         Command::Listen(args) => listen(args),
         Command::Devices => devices(),
         Command::Models(args) => models(args),
         Command::Deliver(args) => deliver(args),
+        Command::Toggle => control(socket, DaemonCommand::Toggle),
+        Command::Start => control(socket, DaemonCommand::Start),
+        Command::Stop => control(socket, DaemonCommand::Stop),
+        Command::Cancel => control(socket, DaemonCommand::Cancel),
+        Command::Status => control(socket, DaemonCommand::Status),
+        Command::Shutdown => control(socket, DaemonCommand::Shutdown),
     }
+}
+
+fn control(socket: Option<PathBuf>, command: DaemonCommand) -> Result<(), CliError> {
+    let socket = match socket {
+        Some(path) => path,
+        None => default_socket_path()?,
+    };
+    let response = send_command(&socket, &command)?;
+    if !response.ok {
+        return Err(CliError::DaemonError(
+            response
+                .error
+                .unwrap_or_else(|| "daemon rejected the command".to_owned()),
+        ));
+    }
+
+    let mut sink = odeyoh_input::stdout();
+    sink.deliver(&response.state.to_string())?;
+    Ok(())
 }
 
 fn transcribe(args: TranscribeArgs) -> Result<(), CliError> {

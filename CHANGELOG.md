@@ -58,6 +58,14 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   (60 s default, configurable for tests) in addition to index-propagation
   retries. Added `scripts/tests/publish-crates-rate-limit.sh` fake-cargo
   regression test, run in CI and CD verification.
+- New `odeyohd` crate: resident dictation daemon with `Daemon` session state
+  machine, injectable `CaptureBackend`, JSON-over-Unix-socket `Command`/
+  `Response` protocol, `DaemonServer` (single instance, stale-socket cleanup,
+  socket removal on exit), CPAL capture backend, Parakeet/Whisper/fake engine
+  selection and Wayland/stdout sinks.
+- CLI control commands `odeyoh toggle|start|stop|cancel|status|shutdown` with
+  global `--socket <PATH>`; documented COSMIC shortcut workflow in
+  `docs/DAEMON.md`. All 8 crates at 0.1.0 were published to crates.io via CD.
 - Wayland text delivery backend in `odeyoh-input`: `WaylandInputMethod` using
   `zwp_input_method_v2` (`commit_string` + `commit`, serial from `done`
   events), UTF-8-safe 4000-byte chunking, activation wait with timeout, and

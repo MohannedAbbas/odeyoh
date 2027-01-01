@@ -39,6 +39,17 @@ cargo run -p odeyoh-cli -- models verify parakeet
 cargo run -p odeyoh-cli -- transcribe ../fixtures/audio/en/jfk.wav --lang en --engine parakeet
 ```
 
+## Daemon control
+
+```text
+odeyoh [--socket <PATH>] toggle|start|stop|cancel|status|shutdown
+```
+
+These commands talk to a running `odeyohd` over its Unix socket (default
+`$XDG_RUNTIME_DIR/odeyoh/odeyohd.sock`). `toggle` is intended to be bound to a
+desktop shortcut; `status` prints `idle` or `recording`; a non-ok response from
+the daemon is printed as an error and exits 1. See [docs/DAEMON.md](../docs/DAEMON.md).
+
 ## Deliver (Wayland input-method-v2)
 
 ```text
