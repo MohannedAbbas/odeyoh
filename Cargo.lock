@@ -1443,6 +1443,7 @@ dependencies = [
  "odeyoh-audio",
  "odeyoh-core",
  "odeyoh-eval",
+ "odeyoh-fcitx",
  "odeyoh-ibus",
  "odeyoh-input",
  "odeyoh-models",
@@ -1472,6 +1473,16 @@ dependencies = [
  "thiserror 2.0.29",
  "toml",
  "unicode-segmentation",
+]
+
+[[package]]
+name = "odeyoh-fcitx"
+version = "0.2.0"
+dependencies = [
+ "odeyoh-core",
+ "tempfile",
+ "thiserror 2.0.29",
+ "zbus",
 ]
 
 [[package]]
@@ -1523,6 +1534,7 @@ dependencies = [
  "odeyoh-asr",
  "odeyoh-audio",
  "odeyoh-core",
+ "odeyoh-fcitx",
  "odeyoh-ibus",
  "odeyoh-input",
  "odeyoh-models",

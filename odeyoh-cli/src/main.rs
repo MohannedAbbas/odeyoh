@@ -19,6 +19,7 @@ use odeyoh_core::{
     AsrEngine, AsrError, Language, SinkError, TextSink, Transcript, TranscriptionRequest,
 };
 use odeyoh_eval::{Fixture, FixtureManifest, FixtureVerdict, ManifestError, Metrics};
+use odeyoh_fcitx::FcitxTextDelivery;
 use odeyoh_ibus::IbusTextDelivery;
 use odeyoh_input::{InputError, WaylandInputMethod, WaylandTextDelivery, WaylandVirtualKeyboard};
 use odeyoh_models::{InstallPhase, ModelError, ModelStore, catalog, find_model};
@@ -50,7 +51,7 @@ enum Command {
     Devices,
     /// Manage locally cached ASR models
     Models(ModelsArgs),
-    /// Commit text into the focused Wayland or IBus text input
+    /// Commit text into the focused Wayland, IBus or Fcitx5 text input
     Deliver(DeliverArgs),
     /// Toggle dictation in a running odeyohd (bind this to a desktop shortcut)
     Toggle,
@@ -76,14 +77,14 @@ struct DeliverArgs {
     #[arg(long, default_value_t = 5_000)]
     wait_ms: u64,
 
-    /// Delivery path: auto prefers Wayland (input-method-v2/virtual keyboard) and falls back to IBus
+    /// Delivery path: auto prefers Wayland, then IBus, then the Fcitx5 addon
     #[arg(long, value_enum, default_value_t = DeliverMethod::Auto)]
     method: DeliverMethod,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum DeliverMethod {
-    /// Try Wayland delivery, then fall back to IBus
+    /// Try Wayland delivery, then IBus, then the Fcitx5 addon
     Auto,
     /// Only use zwp_input_method_v2 (text-input-v3 clients)
     InputMethod,
@@ -91,6 +92,8 @@ enum DeliverMethod {
     VirtualKeyboard,
     /// Commit through a running IBus daemon (GNOME/IBus desktops)
     Ibus,
+    /// Commit through the odeyoh Fcitx5 addon (KDE/Fcitx5 sessions)
+    Fcitx,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -101,6 +104,8 @@ enum SinkChoice {
     Wayland,
     /// Commit transcripts through a running IBus daemon
     Ibus,
+    /// Commit transcripts through the odeyoh Fcitx5 addon
+    Fcitx,
 }
 
 #[derive(Debug, Args)]
@@ -866,6 +871,7 @@ enum OutputSink {
     Stdout(odeyoh_input::StdoutSink),
     Wayland(WaylandTextDelivery),
     Ibus(IbusTextDelivery),
+    Fcitx(FcitxTextDelivery),
 }
 
 impl TextSink for OutputSink {
@@ -874,6 +880,7 @@ impl TextSink for OutputSink {
             Self::Stdout(sink) => sink.deliver(text),
             Self::Wayland(sink) => sink.deliver(text),
             Self::Ibus(sink) => sink.deliver(text),
+            Self::Fcitx(sink) => sink.deliver(text),
         }
     }
 }
@@ -891,6 +898,11 @@ fn build_sink(choice: SinkChoice) -> Result<OutputSink, CliError> {
             .map_err(|error| {
                 CliError::Config(format!("IBus text delivery is unavailable: {error}"))
             }),
+        SinkChoice::Fcitx => FcitxTextDelivery::bind()
+            .map(OutputSink::Fcitx)
+            .map_err(|error| {
+                CliError::Config(format!("Fcitx5 text delivery is unavailable: {error}"))
+            }),
     }
 }
 
@@ -899,21 +911,48 @@ fn deliver(args: DeliverArgs) -> Result<(), CliError> {
     let map_error = |error: InputError| CliError::Config(format!("text delivery failed: {error}"));
 
     match args.method {
-        DeliverMethod::Auto => match WaylandTextDelivery::connect() {
-            Ok(mut delivery) => {
-                delivery.commit_text(&args.text, wait).map_err(map_error)?;
+        DeliverMethod::Auto => {
+            let wayland_error = match WaylandTextDelivery::connect() {
+                Ok(mut delivery) => {
+                    delivery.commit_text(&args.text, wait).map_err(map_error)?;
+                    None
+                }
+                Err(error) => Some(error.to_string()),
+            };
+            if let Some(wayland_error) = wayland_error {
+                let ibus_error = match IbusTextDelivery::connect() {
+                    Ok(mut delivery) => {
+                        delivery.deliver(&args.text).map_err(|error| {
+                            CliError::Config(format!("text delivery failed: {error}"))
+                        })?;
+                        None
+                    }
+                    Err(error) => Some(error.to_string()),
+                };
+                if let Some(ibus_error) = ibus_error {
+                    let fcitx_wait = wait.min(Duration::from_millis(300));
+                    let fcitx_error = match FcitxTextDelivery::bind() {
+                        Ok(mut delivery) => {
+                            delivery.wait_for_addon(fcitx_wait).map_err(|error| {
+                                CliError::Config(format!(
+                                    "text delivery is unavailable: Wayland: {wayland_error}; IBus: {ibus_error}; Fcitx: {error}"
+                                ))
+                            })?;
+                            delivery.deliver(&args.text).map_err(|error| {
+                                CliError::Config(format!("text delivery failed: {error}"))
+                            })?;
+                            None
+                        }
+                        Err(error) => Some(error.to_string()),
+                    };
+                    if let Some(fcitx_error) = fcitx_error {
+                        return Err(CliError::Config(format!(
+                            "text delivery is unavailable: Wayland: {wayland_error}; IBus: {ibus_error}; Fcitx: {fcitx_error}"
+                        )));
+                    }
+                }
             }
-            Err(wayland_error) => {
-                let mut delivery = IbusTextDelivery::connect().map_err(|ibus_error| {
-                    CliError::Config(format!(
-                        "text delivery is unavailable: Wayland: {wayland_error}; IBus: {ibus_error}"
-                    ))
-                })?;
-                delivery
-                    .deliver(&args.text)
-                    .map_err(|error| CliError::Config(format!("text delivery failed: {error}")))?;
-            }
-        },
+        }
         DeliverMethod::InputMethod => {
             let mut delivery = WaylandInputMethod::connect().map_err(|error| {
                 CliError::Config(format!("Wayland text delivery is unavailable: {error}"))
@@ -934,6 +973,17 @@ fn deliver(args: DeliverArgs) -> Result<(), CliError> {
         DeliverMethod::Ibus => {
             let mut delivery = IbusTextDelivery::connect().map_err(|error| {
                 CliError::Config(format!("IBus text delivery is unavailable: {error}"))
+            })?;
+            delivery
+                .deliver(&args.text)
+                .map_err(|error| CliError::Config(format!("text delivery failed: {error}")))?;
+        }
+        DeliverMethod::Fcitx => {
+            let mut delivery = FcitxTextDelivery::bind().map_err(|error| {
+                CliError::Config(format!("Fcitx5 text delivery is unavailable: {error}"))
+            })?;
+            delivery.wait_for_addon(wait).map_err(|error| {
+                CliError::Config(format!("Fcitx5 text delivery is unavailable: {error}"))
             })?;
             delivery
                 .deliver(&args.text)

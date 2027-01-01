@@ -1,0 +1,9 @@
+[Addon]
+Name=Odeyoh
+Comment=Dictation text delivery for odeyoh
+Category=Module
+Version=@PROJECT_VERSION@
+Library=libodeyoh
+Type=SharedLibrary
+OnDemand=False
+Configurable=False

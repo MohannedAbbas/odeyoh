@@ -5,6 +5,52 @@ use odeyohd::{Command as DaemonCommand, State, send_command};
 use tempfile::TempDir;
 
 #[test]
+fn daemon_binary_with_fcitx_sink_binds_the_addon_socket() {
+    let dir = TempDir::new().unwrap();
+    let runtime = dir.path().join("run");
+    std::fs::create_dir_all(&runtime).unwrap();
+    let socket = dir.path().join("odeyohd.sock");
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_odeyohd"))
+        .env("XDG_RUNTIME_DIR", &runtime)
+        .args([
+            "--engine",
+            "fake",
+            "--fake-transcript",
+            "hola",
+            "--sink",
+            "fcitx",
+            "--socket",
+            socket.to_str().unwrap(),
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn odeyohd");
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !socket.exists() {
+        assert!(
+            Instant::now() < deadline,
+            "odeyohd did not create its control socket"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let addon_socket = runtime.join("odeyoh/fcitx5.sock");
+    assert!(addon_socket.exists(), "fcitx5 addon socket was not created");
+
+    let shutdown = send_command(&socket, &DaemonCommand::Shutdown).unwrap();
+    assert!(shutdown.ok, "{shutdown:?}");
+    let exit = child.wait().expect("wait for odeyohd");
+    assert!(exit.success(), "odeyohd exited with {exit}");
+    assert!(
+        !addon_socket.exists(),
+        "fcitx5 addon socket should be removed on exit"
+    );
+}
+
+#[test]
 fn daemon_binary_with_ibus_sink_reports_unavailable_ibus() {
     let output = Command::new(env!("CARGO_BIN_EXE_odeyohd"))
         .env_remove("IBUS_ADDRESS")

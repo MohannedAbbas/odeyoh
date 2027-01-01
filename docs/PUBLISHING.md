@@ -42,8 +42,9 @@ The script publishes in dependency order:
 6. `odeyoh-asr` (its dev-dependencies include `odeyoh-audio` and `odeyoh-eval`)
 7. `odeyoh-input`
 8. `odeyoh-ibus` (depends on `odeyoh-core`)
-9. `odeyohd` (depends on core, models, audio, asr, text, input and ibus)
-10. `odeyoh-cli` (depends on `odeyohd` for the control protocol and `odeyoh-ibus`)
+9. `odeyoh-fcitx` (depends on `odeyoh-core`)
+10. `odeyohd` (depends on core, models, audio, asr, text, input, ibus and fcitx)
+11. `odeyoh-cli` (depends on `odeyohd` for the control protocol, `odeyoh-ibus` and `odeyoh-fcitx`)
 
 Every workspace dependency (normal, dev and build) must be published before its
 dependent; `odeyoh-cli/tests/publish_order.rs` parses this script and fails the
@@ -81,7 +82,8 @@ gh workflow run cd.yml --ref main
 
 ```sh
 for crate in odeyoh-core odeyoh-models odeyoh-audio odeyoh-eval \
-             odeyoh-text odeyoh-asr odeyoh-input odeyoh-ibus odeyohd odeyoh-cli; do
+             odeyoh-text odeyoh-asr odeyoh-input odeyoh-ibus odeyoh-fcitx \
+             odeyohd odeyoh-cli; do
   cargo package --list --locked -p "$crate" > /dev/null
 done
 ```

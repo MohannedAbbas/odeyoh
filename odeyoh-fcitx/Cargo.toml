@@ -1,0 +1,16 @@
+[package]
+name = "odeyoh-fcitx"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Fcitx5 text delivery backend for odeyoh"
+repository.workspace = true
+
+[dependencies]
+odeyoh-core.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+zbus.workspace = true

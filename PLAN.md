@@ -49,6 +49,7 @@ odeyoh/
   odeyoh-eval/               # WER/CER + evaluation helpers
   odeyoh-input/              # sinks + Wayland IM / virtual-keyboard delivery
   odeyoh-ibus/               # IBus D-Bus engine/component delivery backend
+  odeyoh-fcitx/              # Fcitx5 addon socket server/delivery (addon in contrib/fcitx5)
   odeyohd/                   # resident daemon + Unix control socket
   odeyoh-cli/                # `odeyoh` binary + daemon control client
   .github/workflows/ci.yml   # T0/T1 checks
@@ -100,7 +101,8 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] Version bump to 0.2.0 across `[workspace.package]` and `[workspace.dependencies]`; added `workspace_dependency_versions_match_the_workspace_version` in `odeyoh-cli/tests/publish_order.rs`, release notes/CHANGELOG and README/PUBLISHING docs updated.
 - [x] v0.2.0 tagged and released; CD published all nine crates including `odeyohd` at 0.2.0.
 - [x] IBus backend (`odeyoh-ibus`, pure Rust `zbus`, clean-room protocol): IBus private-bus address discovery (env/XDG config, display preference, percent-decoded sockets), `IBusComponent`/`IBusEngineDesc`/`IBusText` GVariant encoding, `Factory`/`Engine` objects with focus and content-type state, connect/register, per-delivery switch → `CommitText` → previous-engine restore (also on commit failure). Wired into `odeyoh deliver --method ibus|auto`, `listen --sink ibus`, `odeyohd --sink ibus`; publish order/docs/CI package lists include `odeyoh-ibus`. Verified with isolated `ibus-daemon` + synthetic focused input context (`scripts/tests/ibus-live.sh`): component/engine accepted, real `CommitText` forwarded to the focused context, previous engine restored after two consecutive deliveries. Real GNOME/KDE desktop field validation and IBus focus/secure-field guards remain pending.
-- [ ] Next: Fcitx5 backend, portal/RemoteDesktop fallback for GNOME/KDE, then coverage/semver gates and reference app.
+- [x] Fcitx5 backend (`odeyoh-fcitx` + `contrib/fcitx5` addon): clean-room length-prefixed socket protocol (hello/commit/reply), listener thread with single addon connection, `FcitxTextDelivery` (`bind`/`bind_at`, `wait_for_addon`, `deliver_text`, `deliver_text_wait`, `TextSink`), C++ Fcitx5 addon that reconnects to `$XDG_RUNTIME_DIR/odeyoh/fcitx5.sock`, commits via `InputContext::commitString`, refuses `Password`/`Sensitive` fields, and reports no-focus. Wired into `odeyoh deliver --method fcitx|auto`, `listen --sink fcitx`, `odeyohd --sink fcitx`; IBus address discovery rejects Fcitx5's `fcitx_random_string` bus marker; publish order/docs/CI package lists include `odeyoh-fcitx`. Verified end-to-end with headless fcitx5 5.1.7 + `scripts/tests/fcitx-live.sh`: addon loaded/connected, `CommitString` delivered to a focused D-Bus input context, password field refused, normal delivery resumed after leaving it. Real KDE desktop field validation remains pending.
+- [ ] Next: portal/RemoteDesktop fallback, then coverage/semver gates and reference app.
 - [ ] Docs.rs/publish dry-run, semver/coverage gates, T2 nightly workflow.
 
 ---
