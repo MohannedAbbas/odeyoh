@@ -1,0 +1,64 @@
+# odeyoh — working agreement
+
+Read [PLAN.md](PLAN.md) before starting work. The current direction is **core crates first**, English + Spanish, solo developer + AI, TDD by default.
+
+## TDD is mandatory
+
+For every behavior change:
+
+1. Write or update a failing test first.
+2. Run it and confirm it fails for the expected reason (the **red** step). Show the failing output.
+3. Write the smallest implementation that makes it pass (**green**).
+4. Refactor while keeping tests green.
+5. Run the full fast checks before finishing.
+
+No implementation without a failing test. Bug fixes start with a regression test. Do not weaken, delete or ignore tests, coverage thresholds or WER/latency baselines to get green without explicit approval.
+
+Spikes are allowed for unknowns, but they stay timeboxed/outside `main` and any kept behavior is rebuilt test-first.
+
+## Test rules
+
+- Default `cargo test` must pass with **no models, no network, no microphone and no sleeps**.
+- **WAV fixtures are the primary transcription test input.** Feed real `.wav` bytes through `odeyoh-audio` into a scripted fake ASR engine for fast tests; run real Parakeet/Whisper on the same files in gated model tests. Canonical fixture: 16 kHz mono PCM16; include 48 kHz/stereo/quiet/clipped variants.
+- Measured audio fixtures live under `fixtures/audio/{en,es}/` with a `fixtures/manifest.toml` entry: language, transcript, `key_terms`, `max_wer`/`max_cer`, license and source. No personal data; synthetic WAVs (silence/tones/noise/malformed) are generated in-test.
+- Use scripted fakes for `AsrEngine`, `Sink` and clocks (partials, delays, failures, cancellation).
+- ASR/model tests are separate and marked `#[ignore = "requires model"]`; run with `ODEYOH_MODEL_CACHE` populated (Tier 2 nightly/release).
+- ASR assertions use normalized WER/CER thresholds plus required key terms; text transforms use exact golden tests.
+- Property-test invariants where relevant (resampling length, no panic on arbitrary bytes, text idempotence, revision monotonicity, cancellation never emits a final).
+- Fixtures are small, owned, license-clean and contain no personal data.
+- No flaky retries; fix determinism instead.
+
+## Definition of Done
+
+- Red → green → refactor evidence.
+- Unit + integration/contract tests cover new behavior and edge cases.
+- Public items documented; README/example compiles.
+- `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, T1 suite and docs build pass.
+- Benchmarks updated for hot paths; changelog/ADR updated when relevant.
+- Manual checks (real mic, listening to Spanish output, later desktop UX) recorded and signed off by the human.
+
+## Commands
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace --all-features          # fast suite, no models/network/mic
+cargo test --workspace --doc --all-features
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
+cargo check -p odeyoh-asr --no-default-features
+
+# real-model Parakeet tests (ignored by default)
+ODEYOH_MODEL_CACHE=/path/to/models cargo test -p odeyoh-asr -- --ignored --nocapture
+```
+
+`cargo-deny`, `cargo-audit`, `cargo-llvm-cov` and `cargo-semver-checks` are
+optional local tools; CI runs the audit job and the fast checks. Add coverage
+and semver gates as the crates approach 0.1 publish.
+
+## Working style
+
+- Small vertical slices: one behavior, tests, docs and CI in the same change.
+- No public API without a real caller; the CLI and eval harness are the first callers.
+- Keep `odeyoh-core` free of I/O and async runtimes.
+- Do not rebuild inference runtimes; wrap `transcribe-rs`/`whisper-rs` behind `odeyoh-asr`.
+- Ask before changing scope, license, language coverage or public API direction.

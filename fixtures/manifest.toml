@@ -1,0 +1,33 @@
+# Checked-in WAV fixtures for odeyoh TDD.
+#
+# Thresholds are ceilings calibrated against Parakeet TDT 0.6B v3 int8 on
+# 2026-12-31: measured WER = 0.0 and CER = 0.0 on both clips. Change them only
+# with a comment explaining why. Audio files are 16-bit PCM WAV; the Spanish
+# clip is 48 kHz and intentionally exercises resampling to canonical 16 kHz mono.
+
+version = 1
+
+[[fixtures]]
+id = "en_jfk"
+path = "audio/en/jfk.wav"
+language = "en"
+transcript = "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country."
+key_terms = ["Americans", "country"]
+max_wer = 0.05
+max_cer = 0.03
+license = "Public domain"
+source = "https://github.com/ggml-org/whisper.cpp/blob/master/samples/jfk.wav"
+notes = "16 kHz mono PCM16; John F. Kennedy inaugural address excerpt; classic ASR smoke clip distributed with whisper.cpp."
+
+[[fixtures]]
+id = "es_lingualibre_buen_entendedor"
+path = "audio/es/lingualibre_buen_entendedor.wav"
+language = "es"
+transcript = "A buen entendedor, pocas palabras bastan."
+key_terms = ["entendedor", "palabras"]
+max_wer = 0.05
+max_cer = 0.03
+license = "CC0-1.0"
+source = "https://commons.wikimedia.org/wiki/File:LL-Q1321_(spa)-Rodrigo5260-a_buen_entendedor,_pocas_palabras_bastan.wav"
+attribution = "Speaker: Rodrigo5260, via Lingua Libre / Wikimedia Commons"
+notes = "48 kHz mono PCM16; short Spanish refrán; exercises resampling to canonical 16 kHz mono."

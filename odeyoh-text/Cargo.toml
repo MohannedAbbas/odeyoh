@@ -1,0 +1,12 @@
+[package]
+name = "odeyoh-text"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "English and Spanish text processing for odeyoh"
+repository.workspace = true
+
+[dependencies]
+odeyoh-core.workspace = true
+regex.workspace = true

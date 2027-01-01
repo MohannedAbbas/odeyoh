@@ -1,0 +1,40 @@
+# odeyoh-asr
+
+ASR engine adapters for `odeyoh`. Inference is delegated to existing runtimes;
+this crate owns the `odeyoh-core` contract, model loading and error mapping.
+
+## Parakeet (default feature)
+
+`ParakeetEngine` loads an int8 ONNX export of NVIDIA Parakeet TDT 0.6B v3 via
+[`transcribe-rs`](https://github.com/cjpais/transcribe-rs). The model directory
+must contain `encoder-model.int8.onnx`, `decoder_joint-model.int8.onnx`,
+`nemo128.onnx` and `vocab.txt`.
+
+```rust,no_run
+use odeyoh_asr::ParakeetEngine;
+use odeyoh_core::{AsrEngine, Language, PcmAudio, TranscriptionRequest};
+
+let audio = PcmAudio::new(16_000, vec![0.0; 16_000]).unwrap();
+let mut engine = ParakeetEngine::load("models/parakeet-tdt-0.6b-v3-int8")?;
+let transcript = engine.transcribe(&TranscriptionRequest::new(audio, Language::English))?;
+println!("{}", transcript.text());
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+
+Build without the ONNX dependency:
+
+```sh
+cargo check -p odeyoh-asr --no-default-features
+```
+
+The workspace pins `ort = "=2.0.0-rc.12"` because `transcribe-rs 0.3.12` does not
+compile against the newer `ort 2.0.0-rc.15` API.
+
+Real-model tests are ignored by default:
+
+```sh
+ODEYOH_MODEL_CACHE=/path/to/models cargo test -p odeyoh-asr -- --ignored
+```
+
+The expected model cache layout is
+`$ODEYOH_MODEL_CACHE/parakeet-tdt-0.6b-v3-int8/`.
