@@ -29,6 +29,7 @@ odeyoh-input = { path = "odeyoh-input", version = "0.1.0" }
 
 clap = { version = "4.5", features = ["derive"] }
 cpal = "0.18.2"
+ctrlc = "3.5"
 flate2 = "1.0"
 hound = "3.5"
 ort = { version = "=2.0.0-rc.12", default-features = false }
@@ -44,6 +45,7 @@ toml = "1.2"
 transcribe-rs = { version = "0.3.12", default-features = false, features = ["onnx"] }
 unicode-segmentation = "1.12"
 ureq = "3.6"
+whisper-rs = "0.16"
 
 [profile.release]
 lto = "thin"

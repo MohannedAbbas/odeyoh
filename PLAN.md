@@ -71,8 +71,11 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] Manual live-microphone check (2026-12-31, user): 48 kHz stereo capture; English ("Checking, checking, one two...") and Spanish ("Buenos días..." / "Uno, dos, tres") transcribed accurately by real Parakeet; user confirmed results.
 - [x] `odeyoh-models`: curated Parakeet catalog, pinned archive/file SHA-256 + sizes, safe tar.gz extraction, atomic staging, cache resolution (`ODEYOH_MODEL_CACHE` → `XDG_CACHE_HOME` → `HOME`), download progress, idempotent install, verify; fresh real download tested.
 - [x] CLI `odeyoh models list|install|verify|path`; auto-discovery of the cached Parakeet model in `transcribe`, `report`, `listen`; `--model` / `ODEYOH_MODEL_DIR` overrides.
-- [ ] Next engineering slice: graceful Ctrl-C flush for continuous `odeyoh listen`, then Whisper adapter (feature-gated) and model-cache test workflow (T2 nightly).
-- [ ] Then: T2 nightly workflow, coverage/semver gates, publish dry-run, daemon + desktop input layer.
+- [x] Graceful Ctrl-C for continuous `odeyoh listen`: interrupt flag checked on 50 ms receive timeouts, in-progress utterance flushed/transcribed, exit 0; tested via scripted capture-loop unit tests (manual live Ctrl-C check still useful).
+- [x] Optional `whisper` feature: `WhisperEngine` over whisper.cpp GGML via `whisper-rs`; CLI `--engine whisper --model <FILE>` / `ODEYOH_WHISPER_MODEL`; missing-model and feature-disabled errors tested; real `ggml-large-v3-turbo-q5_0.bin` test passed WER/CER 0.0 on both fixtures on 2026-12-31 (~6 s/clip CPU).
+- [x] T2 nightly workflow `.github/workflows/model-tests.yml`: caches/verifies Parakeet + Whisper models and runs gated threshold tests and fixture report; CI T1 now installs `libclang-dev`/`cmake` for `--all-features`.
+- [ ] Next engineering slice: daemon (`odeyohd`) + D-Bus/Unix socket contract + IBus/Fcitx/portal delivery layer (desktop target decision), or Whisper catalog/download entry first.
+- [ ] Then: coverage/semver gates, publish dry-run, reference app, packaging.
 - [ ] Docs.rs/publish dry-run, semver/coverage gates, T2 nightly workflow.
 
 ---

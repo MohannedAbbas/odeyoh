@@ -28,6 +28,14 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 - CLI `odeyoh models list|install|verify|path`; `transcribe`, `report` and
   `listen` auto-discover the cached Parakeet model, with `--model` /
   `ODEYOH_MODEL_DIR` still overriding.
+- Graceful Ctrl-C in continuous `odeyoh listen`: the capture loop checks an
+  interrupt flag on 50 ms receive timeouts, flushes the in-progress utterance
+  and exits 0; covered by unit tests with a scripted capture loop.
+- Optional `whisper` feature in `odeyoh-asr` / `odeyoh-cli`: `WhisperEngine`
+  wrapping whisper.cpp GGML models (`whisper-rs`), `--engine whisper` with
+  `--model <FILE>` or `ODEYOH_WHISPER_MODEL`, gated real-model threshold tests.
+- T2 nightly GitHub Actions workflow for real Parakeet and Whisper tests, with
+  model caching and pinned Whisper checksum.
 - `odeyoh-asr`: `ParakeetEngine` adapter (int8 ONNX via `transcribe-rs`) with
   model/threshold tests and a real-model test gated by `ODEYOH_MODEL_CACHE`.
 - `odeyoh-text`: English/Spanish deterministic pipeline, spoken punctuation,
@@ -58,3 +66,5 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   files verified, followed by successful auto-discovered transcription.
 - Manual live microphone check (user-confirmed, 2026-12-31): 48 kHz stereo
   capture, English and Spanish dictated with real Parakeet, both accurate.
+- Real Whisper `ggml-large-v3-turbo-q5_0.bin` threshold test on 2026-12-31:
+  WER 0.0 / CER 0.0 on both fixtures (~6 s per clip on CPU).

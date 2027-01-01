@@ -48,7 +48,12 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
 cargo check -p odeyoh-asr --no-default-features
 
 # real-model Parakeet tests (ignored by default)
-ODEYOH_MODEL_CACHE=/path/to/models cargo test -p odeyoh-asr -- --ignored --nocapture
+ODEYOH_MODEL_CACHE=/path/to/models cargo test -p odeyoh-asr --test parakeet_models -- --ignored --nocapture
+
+# optional Whisper feature (needs libclang-dev + cmake); model tests ignored by default
+cargo test -p odeyoh-asr --features whisper --test whisper
+ODEYOH_WHISPER_MODEL=/path/to/ggml-large-v3-turbo-q5_0.bin \
+  cargo test -p odeyoh-asr --features whisper --test whisper_models -- --ignored --nocapture
 ```
 
 `cargo-deny`, `cargo-audit`, `cargo-llvm-cov` and `cargo-semver-checks` are

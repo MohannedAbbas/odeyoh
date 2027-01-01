@@ -30,6 +30,34 @@ cargo check -p odeyoh-asr --no-default-features
 The workspace pins `ort = "=2.0.0-rc.12"` because `transcribe-rs 0.3.12` does not
 compile against the newer `ort 2.0.0-rc.15` API.
 
+## Whisper (feature `whisper`)
+
+`WhisperEngine` wraps a whisper.cpp GGML model through `whisper-rs`:
+
+```rust,no_run
+use odeyoh_asr::WhisperEngine;
+use odeyoh_core::{AsrEngine, Language, PcmAudio, TranscriptionRequest};
+
+let audio = PcmAudio::new(16_000, vec![0.0; 16_000]).unwrap();
+let mut engine = WhisperEngine::load("ggml-large-v3-turbo-q5_0.bin")?;
+let transcript = engine.transcribe(&TranscriptionRequest::new(audio, Language::Spanish))?;
+println!("{}", transcript.text());
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+
+Build requirements: `whisper-rs-sys` compiles whisper.cpp and runs bindgen, so
+`cmake`, a C++ compiler and `libclang-dev` must be installed.
+
+```sh
+cargo test -p odeyoh-asr --features whisper --test whisper
+ODEYOH_WHISPER_MODEL=/path/to/ggml-large-v3-turbo-q5_0.bin \
+  cargo test -p odeyoh-asr --features whisper --test whisper_models -- --ignored --nocapture
+```
+
+Whisper is opt-in and not in the model catalog yet; `--engine auto` selects
+Parakeet. The T2 nightly workflow downloads/verifies the pinned
+`ggml-large-v3-turbo-q5_0.bin` and runs the gated threshold test.
+
 Real-model tests are ignored by default:
 
 ```sh

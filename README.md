@@ -21,14 +21,19 @@ will change as external consumers appear.
 - Pinned model catalog, cache, checksum verification and installer
   (`odeyoh-models`); Parakeet installs with `odeyoh models install parakeet`
   and is then auto-discovered by `transcribe`, `report` and `listen`.
+- Optional Whisper adapter (`--features whisper`, `whisper-rs`); pass a
+  whisper.cpp GGML `.bin` file with `--engine whisper --model <FILE>` or
+  `ODEYOH_WHISPER_MODEL`.
+- Graceful Ctrl-C: continuous `listen` flushes the in-progress utterance before
+  exiting.
 - Stdout/file-style sinks (`odeyoh-input`); desktop delivery is future work.
 - A CLI over all of the above: `odeyoh transcribe`, `odeyoh report`,
   `odeyoh listen`, `odeyoh devices` and `odeyoh models`.
 
-Not yet: daemon, IBus/Fcitx/portal/wlroots adapters, GTK settings app,
-Whisper adapter, true streaming pre-edit, graceful Ctrl-C flush in continuous
-`listen`. A live-microphone check passed on 2026-12-31 (48 kHz stereo, English
-and Spanish with real Parakeet).
+Not yet: daemon, IBus/Fcitx/portal/wlroots adapters, GTK settings app, a
+catalog/download entry for Whisper, true streaming pre-edit. A live-microphone
+check passed on 2026-12-31 (48 kHz stereo, English and Spanish with real
+Parakeet). A T2 nightly workflow runs real Parakeet and Whisper model tests.
 
 ## Workspace layout
 
@@ -81,6 +86,14 @@ cargo run -p odeyoh-cli -- transcribe fixtures/audio/en/jfk.wav \
 # or with a direct directory:
 cargo run -p odeyoh-cli -- transcribe fixtures/audio/en/jfk.wav \
   --lang en --engine parakeet --model /path/to/parakeet-tdt-0.6b-v3-int8
+```
+
+Optional Whisper engine (requires `libclang-dev` + `cmake` to build):
+
+```sh
+cargo run -p odeyoh-cli --features whisper -- transcribe fixtures/audio/es/lingualibre_buen_entendedor.wav \
+  --lang es --engine whisper \
+  --model /path/to/ggml-large-v3-turbo-q5_0.bin
 ```
 
 Evaluate all fixtures with real Parakeet against the manifest ceilings:

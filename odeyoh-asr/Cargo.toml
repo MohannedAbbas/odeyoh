@@ -10,11 +10,13 @@ repository.workspace = true
 [features]
 default = ["parakeet"]
 parakeet = ["dep:transcribe-rs", "dep:ort", "dep:odeyoh-core"]
+whisper = ["dep:whisper-rs", "dep:odeyoh-core"]
 
 [dependencies]
 odeyoh-core = { workspace = true, optional = true }
 ort = { workspace = true, optional = true }
 transcribe-rs = { workspace = true, optional = true }
+whisper-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
 odeyoh-audio.workspace = true

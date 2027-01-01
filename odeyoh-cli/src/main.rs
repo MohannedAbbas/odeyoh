@@ -3,9 +3,15 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::RecvTimeoutError;
+use std::time::Duration;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use odeyoh_asr::ParakeetEngine;
+#[cfg(feature = "whisper")]
+use odeyoh_asr::WhisperEngine;
 use odeyoh_audio::{
     Segmenter, SegmenterConfig, canonicalize_pcm, list_input_devices, load_wav, start_input,
 };
@@ -155,6 +161,8 @@ enum EngineChoice {
     Auto,
     /// NVIDIA Parakeet TDT 0.6B v3 (int8, ONNX)
     Parakeet,
+    /// whisper.cpp GGML model (requires the `whisper` build feature and `--model <FILE>`)
+    Whisper,
     /// Deterministic development engine (requires --fake-transcript)
     Fake,
 }
@@ -464,7 +472,29 @@ fn make_engine(
             let model_dir = resolve_model_dir(model, "")?;
             Ok(Box::new(ParakeetEngine::load(model_dir)?))
         }
+        EngineChoice::Whisper => make_whisper_engine(model),
     }
+}
+
+#[cfg(feature = "whisper")]
+fn make_whisper_engine(model: Option<PathBuf>) -> Result<Box<dyn AsrEngine>, CliError> {
+    let model_path = model
+        .or_else(|| env::var_os("ODEYOH_WHISPER_MODEL").filter(|value| !value.is_empty()).map(PathBuf::from))
+        .ok_or_else(|| {
+            CliError::Config(
+                "--engine whisper requires --model <FILE> or ODEYOH_WHISPER_MODEL (a whisper.cpp GGML .bin model)"
+                    .to_owned(),
+            )
+        })?;
+    Ok(Box::new(WhisperEngine::load(model_path)?))
+}
+
+#[cfg(not(feature = "whisper"))]
+fn make_whisper_engine(_model: Option<PathBuf>) -> Result<Box<dyn AsrEngine>, CliError> {
+    Err(CliError::Config(
+        "whisper engine support is not enabled in this build; rebuild with `cargo build -p odeyoh-cli --features whisper`"
+            .to_owned(),
+    ))
 }
 
 fn resolve_model_dir(explicit: Option<PathBuf>, extra_hint: &str) -> Result<PathBuf, CliError> {
@@ -682,14 +712,41 @@ fn listen(args: ListenArgs) -> Result<(), CliError> {
         }
     );
 
-    while let Ok(chunk) = receiver.recv() {
-        processor.push(&chunk)?;
-        if processor.is_done() {
+    let interrupted = Arc::new(AtomicBool::new(false));
+    let flag = Arc::clone(&interrupted);
+    ctrlc::set_handler(move || flag.store(true, Ordering::SeqCst))
+        .map_err(|error| CliError::Config(format!("failed to install Ctrl-C handler: {error}")))?;
+
+    run_capture_loop(
+        &mut processor,
+        || receiver.recv_timeout(Duration::from_millis(50)),
+        || interrupted.load(Ordering::SeqCst),
+    )
+}
+
+fn run_capture_loop(
+    processor: &mut ListenProcessor<'_>,
+    mut recv: impl FnMut() -> Result<Vec<f32>, RecvTimeoutError>,
+    should_stop: impl Fn() -> bool,
+) -> Result<(), CliError> {
+    loop {
+        if should_stop() {
             break;
         }
-    }
-    processor.flush()?;
 
+        match recv() {
+            Ok(chunk) => {
+                processor.push(&chunk)?;
+                if processor.is_done() {
+                    break;
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => continue,
+            Err(RecvTimeoutError::Disconnected) => break,
+        }
+    }
+
+    processor.flush()?;
     Ok(())
 }
 
@@ -719,7 +776,9 @@ fn devices() -> Result<(), CliError> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
     use std::f32::consts::TAU;
+    use std::sync::mpsc::RecvTimeoutError;
 
     use super::*;
     use odeyoh_audio::SegmenterConfig;
@@ -979,5 +1038,84 @@ mod tests {
             ]))
             .unwrap();
         assert_pcm(engine.requests[0].audio());
+    }
+
+    #[test]
+    fn capture_loop_flushes_active_speech_when_interrupted() {
+        let mut engine = RecordingEngine {
+            reply: "final words".to_owned(),
+            requests: Vec::new(),
+        };
+        let mut sink = RecordingSink::default();
+        let mut processor = ListenProcessor::new(
+            16_000,
+            config(),
+            &mut engine,
+            &mut sink,
+            options(Language::English),
+            None,
+        )
+        .unwrap();
+
+        let speech = join(&[silence(16_000, 300), sine(16_000, 300, 0.5)]);
+        let served = Cell::new(false);
+        let interrupted = Cell::new(false);
+
+        run_capture_loop(
+            &mut processor,
+            || {
+                if served.replace(true) {
+                    interrupted.set(true);
+                    Err(RecvTimeoutError::Timeout)
+                } else {
+                    Ok(speech.clone())
+                }
+            },
+            || interrupted.get(),
+        )
+        .unwrap();
+
+        assert!(interrupted.get());
+        assert!(served.get());
+        drop(processor);
+        assert_eq!(engine.requests.len(), 1);
+        assert_eq!(sink.delivered, vec!["final words"]);
+    }
+
+    #[test]
+    fn capture_loop_flushes_when_the_audio_stream_disconnects() {
+        let mut engine = RecordingEngine {
+            reply: "hola".to_owned(),
+            requests: Vec::new(),
+        };
+        let mut sink = RecordingSink::default();
+        let mut processor = ListenProcessor::new(
+            16_000,
+            config(),
+            &mut engine,
+            &mut sink,
+            options(Language::Spanish),
+            None,
+        )
+        .unwrap();
+
+        let speech = join(&[silence(16_000, 300), sine(16_000, 300, 0.5)]);
+        let sent = Cell::new(false);
+        run_capture_loop(
+            &mut processor,
+            || {
+                if sent.replace(true) {
+                    Err(RecvTimeoutError::Disconnected)
+                } else {
+                    Ok(speech.clone())
+                }
+            },
+            || false,
+        )
+        .unwrap();
+
+        drop(processor);
+        assert_eq!(engine.requests.len(), 1);
+        assert_eq!(sink.delivered, vec!["hola"]);
     }
 }

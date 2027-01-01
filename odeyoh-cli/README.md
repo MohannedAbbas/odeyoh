@@ -3,10 +3,14 @@
 The `odeyoh` binary: first consumer of the core crates.
 
 ```text
-odeyoh transcribe <WAV> [--lang en|es] [--engine auto|parakeet|fake]
-                  [--model <DIR>] [--fake-transcript <TEXT>]
+odeyoh transcribe <WAV> [--lang en|es] [--engine auto|parakeet|whisper|fake]
+                  [--model <PATH>] [--fake-transcript <TEXT>]
                   [--spoken-punctuation] [--json]
 ```
+
+`--engine whisper` is available in builds with `--features whisper` and takes
+a whisper.cpp GGML `.bin` file via `--model <FILE>` or `ODEYOH_WHISPER_MODEL`.
+`--engine auto` currently selects Parakeet only.
 
 ## Models
 
@@ -39,7 +43,7 @@ cargo run -p odeyoh-cli -- transcribe ../fixtures/audio/en/jfk.wav --lang en --e
 
 ```text
 odeyoh devices
-odeyoh listen [--lang en|es] [--engine auto|parakeet|fake] [--model <DIR>]
+odeyoh listen [--lang en|es] [--engine auto|parakeet|whisper|fake] [--model <PATH>]
               [--fake-transcript <TEXT>] [--spoken-punctuation] [--once]
               [--device <ID>]
 ```
@@ -48,8 +52,9 @@ odeyoh listen [--lang en|es] [--engine auto|parakeet|fake] [--model <DIR>]
 downmixes to mono, runs the energy VAD/endpointer with 300 ms pre-roll, resamples
 each finalized utterance to canonical 16 kHz mono, transcribes it and writes the
 processed text to stdout. `--once` exits after the first utterance; otherwise
-Ctrl-C stops the process. Status and stream errors go to stderr so stdout stays
-clean for pipelines.
+Ctrl-C triggers a graceful stop: the capture loop breaks, the in-progress
+utterance is flushed/transcribed, and the process exits 0. Status and stream
+errors go to stderr so stdout stays clean for pipelines.
 
 The capture + segmentation + transcription loop is covered by fast tests with
 synthetic audio and a recording engine. A live microphone check passed on

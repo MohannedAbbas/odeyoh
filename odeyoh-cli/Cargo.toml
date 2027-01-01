@@ -11,8 +11,13 @@ repository.workspace = true
 name = "odeyoh"
 path = "src/main.rs"
 
+[features]
+default = []
+whisper = ["odeyoh-asr/whisper"]
+
 [dependencies]
 clap.workspace = true
+ctrlc.workspace = true
 odeyoh-asr.workspace = true
 odeyoh-audio.workspace = true
 odeyoh-core.workspace = true

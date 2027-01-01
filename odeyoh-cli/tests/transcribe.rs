@@ -12,6 +12,7 @@ fn run(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_odeyoh"))
         .env_remove("ODEYOH_MODEL_DIR")
         .env_remove("ODEYOH_MODEL_CACHE")
+        .env_remove("ODEYOH_WHISPER_MODEL")
         .args(args)
         .output()
         .expect("run odeyoh binary")
@@ -162,4 +163,65 @@ fn parakeet_without_a_model_directory_explains_what_is_missing() {
     let error = stderr(&output);
     assert!(error.contains("model"), "{error}");
     assert!(error.contains("--model"), "{error}");
+}
+
+#[cfg(not(feature = "whisper"))]
+#[test]
+fn whisper_engine_reports_the_build_feature_when_not_enabled() {
+    let english = fixture("audio/en/jfk.wav");
+    let output = run(&[
+        "transcribe",
+        english.to_str().unwrap(),
+        "--lang",
+        "en",
+        "--engine",
+        "whisper",
+    ]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("--features whisper"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[cfg(feature = "whisper")]
+#[test]
+fn whisper_engine_requires_a_model_file() {
+    let english = fixture("audio/en/jfk.wav");
+    let output = run(&[
+        "transcribe",
+        english.to_str().unwrap(),
+        "--lang",
+        "en",
+        "--engine",
+        "whisper",
+    ]);
+
+    assert_eq!(output.status.code(), Some(1));
+    let error = stderr(&output);
+    assert!(error.contains("--model <FILE>"), "{error}");
+    assert!(error.contains("GGML"), "{error}");
+}
+
+#[cfg(feature = "whisper")]
+#[test]
+fn whisper_missing_model_file_reports_a_whisper_model_error() {
+    let english = fixture("audio/en/jfk.wav");
+    let output = run(&[
+        "transcribe",
+        english.to_str().unwrap(),
+        "--lang",
+        "en",
+        "--engine",
+        "whisper",
+        "--model",
+        "/definitely/not/whisper.bin",
+    ]);
+
+    assert_eq!(output.status.code(), Some(1));
+    let error = stderr(&output);
+    assert!(error.contains("Whisper"), "{error}");
+    assert!(error.contains("whisper.bin"), "{error}");
 }
