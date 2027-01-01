@@ -46,8 +46,11 @@ The script publishes in dependency order:
 Every workspace dependency (normal, dev and build) must be published before its
 dependent; `odeyoh-cli/tests/publish_order.rs` parses this script and fails the
 fast suite if the order is wrong. It is safe to re-run: already-published
-versions are skipped, and failures caused by crates.io index propagation are
-retried with backoff.
+versions are skipped, failures caused by crates.io index propagation are
+retried with backoff, and crates.io `429 Too Many Requests` rate limits are
+retried after 60 seconds (configurable with `PUBLISH_RATE_LIMIT_RETRY_SECONDS`
+for tests). `scripts/tests/publish-crates-rate-limit.sh` exercises the
+rate-limit retry with a fake `cargo` and runs in CI and CD verification.
 
 ## Cutting a release
 

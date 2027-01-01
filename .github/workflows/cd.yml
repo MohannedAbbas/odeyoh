@@ -80,6 +80,9 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: Test publish-script retry behavior
+        run: ./scripts/tests/publish-crates-rate-limit.sh
+
   publish-crates:
     name: Publish crates to crates.io
     needs: verify

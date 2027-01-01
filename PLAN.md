@@ -83,7 +83,9 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] CD pipeline (`.github/workflows/cd.yml`): release verification (tag/version check, fmt, clippy, all-features tests, doctests, docs, package manifests) then crates.io publish job in `environment: crates.io` with `CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_API_TOKEN }}`; `scripts/publish-crates.sh` publishes in dependency order with idempotent re-run and retry; `docs/PUBLISHING.md` documents release flow; CI verifies `cargo package --list --locked`.
 - [x] CD/unit-test PR merged; release `v0.1.0` started publishing: `odeyoh-core`, `odeyoh-models`, `odeyoh-audio` reached crates.io.
 - [x] Fixed publish order failure: `odeyoh-asr` dev-depends on `odeyoh-eval` (and `odeyoh-audio`), so `odeyoh-eval` now publishes before `odeyoh-asr`; added `publish_order.rs` test that checks all normal/dev/build workspace dependencies and workspace membership.
-- [ ] Next: merge order-fix PR, re-run CD via `gh workflow run cd.yml --ref main` (idempotent skip for already-published crates) to publish `odeyoh-eval`, `odeyoh-text`, `odeyoh-asr`, `odeyoh-input`, `odeyoh-cli`.
+- [x] Order-fix PR #4 merged; re-run CD published `odeyoh-eval`, `odeyoh-text`, `odeyoh-asr`, `odeyoh-input`; `odeyoh-cli` hit crates.io `429 Too Many Requests` ("published too many new crates") after the burst of 7 new crates.
+- [x] Publish script now retries `429` rate limits (60 s default, configurable for tests); added `scripts/tests/publish-crates-rate-limit.sh` fake-cargo regression test and wired it into CI/CD verification.
+- [ ] Next: merge rate-limit PR, re-run CD from `main` to publish the remaining `odeyoh-cli` 0.1.0; confirm all 8 crates at 0.1.0.
 - [ ] Then engineering: daemon (`odeyohd`) + control socket + hotkey (branch/PR), IBus/Fcitx/portal for GNOME/KDE, Whisper catalog/download entry, coverage/semver gates, reference app.
 - [ ] Docs.rs/publish dry-run, semver/coverage gates, T2 nightly workflow.
 

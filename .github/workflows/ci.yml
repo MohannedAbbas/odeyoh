@@ -66,6 +66,9 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: Test publish-script retry behavior
+        run: ./scripts/tests/publish-crates-rate-limit.sh
+
   audit:
     name: Security audit
     runs-on: ubuntu-latest

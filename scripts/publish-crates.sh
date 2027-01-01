@@ -21,6 +21,8 @@ CRATES=(
 )
 
 MAX_ATTEMPTS=8
+RETRY_BASE_SECONDS="${PUBLISH_RETRY_BASE_SECONDS:-15}"
+RATE_LIMIT_RETRY_SECONDS="${PUBLISH_RATE_LIMIT_RETRY_SECONDS:-60}"
 
 if [[ -z "${CARGO_REGISTRY_TOKEN:-}" && -z "${CARGO_REGISTRIES_CRATES_IO_TOKEN:-}" ]]; then
   echo "error: CARGO_REGISTRY_TOKEN is not set" >&2
@@ -49,8 +51,15 @@ for crate in "${CRATES[@]}"; do
       break
     fi
 
+    if grep -qiE 'status 429|too many requests|published too many new crates|rate limit' <<<"${output}" && [[ ${attempt} -lt ${MAX_ATTEMPTS} ]]; then
+      echo "crates.io rate limit hit for ${crate}; retrying in ${RATE_LIMIT_RETRY_SECONDS}s (attempt $(( attempt + 1 ))/${MAX_ATTEMPTS})."
+      sleep "${RATE_LIMIT_RETRY_SECONDS}"
+      attempt=$(( attempt + 1 ))
+      continue
+    fi
+
     if grep -qiE 'no matching package|failed to select a version|could not find|not found in registry|no version of|failed to get.*from registry|registry index' <<<"${output}" && [[ ${attempt} -lt ${MAX_ATTEMPTS} ]]; then
-      delay=$(( attempt * 15 ))
+      delay=$(( attempt * RETRY_BASE_SECONDS ))
       echo "Registry not ready for ${crate}; retrying in ${delay}s (attempt $(( attempt + 1 ))/${MAX_ATTEMPTS})."
       sleep "${delay}"
       attempt=$(( attempt + 1 ))
