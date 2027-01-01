@@ -16,7 +16,7 @@ members = [
 [workspace.package]
 version = "0.2.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.87"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/MohannedAbbas/odeyoh"
 
@@ -52,8 +52,8 @@ ureq = "3.6"
 wayland-client = "0.31"
 wayland-protocols-misc = { version = "0.3.12", default-features = false }
 whisper-rs = "0.16"
-# 5.13.x is the last zbus line compatible with workspace rust-version 1.85.
-zbus = "=5.13.2"
+# Latest patched zbus 5.x (RUSTSEC-2026-0724/0740/0741/0752); needs Rust 1.87.
+zbus = "5.19.3"
 
 [profile.release]
 lto = "thin"

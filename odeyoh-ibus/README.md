@@ -1,7 +1,7 @@
 # odeyoh-ibus
 
 IBus text-delivery backend for `odeyoh`. It speaks the IBus D-Bus protocol
-directly with `zbus` — no FFI, no libibus, no helper binary.
+directly with `zbus` 5.19.3 — no FFI, no libibus, no helper binary.
 
 ## How it works
 

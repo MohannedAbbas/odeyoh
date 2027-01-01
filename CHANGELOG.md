@@ -9,7 +9,7 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 
 ### Added
 
-- New `odeyoh-ibus` crate: pure-Rust `zbus` IBus backend (IBus private-bus
+- New `odeyoh-ibus` crate: pure-Rust `zbus` 5.19.3 IBus backend (IBus private-bus
   address discovery with display preference and percent-decoded sockets;
   `IBusComponent`/`IBusEngineDesc`/`IBusText` GVariant encoding;
   `Factory`/`Engine` objects with focus and content-type state). `IbusTextDelivery`
@@ -26,6 +26,8 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   (observed with `dbus-monitor`), and restores the previous engine across two
   consecutive deliveries. Real GNOME/KDE desktop field validation remains
   pending.
+- Workspace MSRV raised from Rust 1.85 to 1.87 for the patched `zbus` 5.19.3
+  line (fixes the recent `zbus`/`zvariant` denial-of-service advisories).
 
 ## [0.2.0] - 2027-01-01
 

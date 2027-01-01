@@ -111,11 +111,11 @@ fn delivers_text_through_a_live_ibus_input_context() {
             .deliver_text(text)
             .expect("deliver text through IBus");
 
-        // IBus 1.5.29 emits signals with a nonstandard sender header that
-        // zbus cannot parse; query the restored engine on a fresh connection
-        // so those signals are not in its incoming stream. CommitText receipt
-        // is checked by `scripts/tests/ibus-live.sh` with dbus-monitor while
-        // this test keeps the focused context alive.
+        // Query the restored engine on a fresh connection so broadcast
+        // GlobalEngineChanged/CommitText signals from IBus 1.5.29 do not
+        // interfere with the check. CommitText receipt is checked by
+        // `scripts/tests/ibus-live.sh` with dbus-monitor while this test keeps
+        // the focused context alive.
         let observer = zbus::blocking::connection::Builder::address(address.clone())
             .expect("observer address builder")
             .build()
