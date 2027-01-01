@@ -34,6 +34,10 @@ will change as external consumers appear.
   - `WaylandTextDelivery` tries the input method first and falls back to the
     virtual keyboard. `odeyoh deliver` and `odeyoh listen --sink wayland` use
     it.
+- **IBus text delivery** (`odeyoh-ibus`, via `zbus`): registers the `odeyoh-stt`
+  engine on the session's IBus private bus, switches to it for `CommitText`,
+  and restores the previous engine. Use `--method ibus` / `--sink ibus`; `auto`
+  falls back to IBus when Wayland delivery is unavailable (GNOME/IBus desktops).
 - **Resident daemon `odeyohd`** with a JSON-over-Unix-socket control protocol:
   `odeyoh toggle/start/stop/cancel/status/shutdown`, so a COSMIC shortcut can
   call `odeyoh toggle`. See [docs/DAEMON.md](docs/DAEMON.md).
@@ -44,8 +48,9 @@ will change as external consumers appear.
 
 The daemon also ships a systemd user unit (`contrib/systemd/odeyohd.service`)
 and guards focus changes for IME-aware Wayland inputs. Not yet:
-IBus/Fcitx/portal backends for GNOME/KDE, focus locking between two non-IME
-terminals, GTK settings app, true streaming pre-edit. A live-microphone check passed on 2026-12-31 (48 kHz
+Fcitx5/portal backends, IBus focus/secure-field guards, real GNOME/KDE desktop
+field validation, focus locking between two non-IME terminals, GTK settings app,
+true streaming pre-edit. A live-microphone check passed on 2026-12-31 (48 kHz
 stereo, English and Spanish with real Parakeet), and the Wayland input-method-v2
 and virtual-keyboard paths were verified live on COSMIC. A T2 nightly workflow
 runs real Parakeet and Whisper model tests.
@@ -63,6 +68,7 @@ Each crate lives in its own top-level subfolder:
 | `odeyoh-text/` | `odeyoh-text` | English/Spanish text pipeline and vocabulary. |
 | `odeyoh-eval/` | `odeyoh-eval` | WER/CER metrics. |
 | `odeyoh-input/` | `odeyoh-input` | Stdout sinks, Wayland IM + virtual keyboard delivery. |
+| `odeyoh-ibus/` | `odeyoh-ibus` | IBus D-Bus engine/component registration and `CommitText` delivery. |
 | `odeyohd/` | `odeyohd` | Resident dictation daemon + Unix control socket. |
 | `odeyoh-cli/` | `odeyoh-cli` | The `odeyoh` binary, including daemon control commands. |
 | `fixtures/` | — | WAV fixtures and `manifest.toml`. |
@@ -185,8 +191,16 @@ cargo run -p odeyoh-input --example wayland_probe
 
 **Limit:** the input-method path needs a client that supports text-input-v3;
 the virtual-keyboard path is keyboard-level input (newline sends Return, so in
-a terminal it executes a line). GNOME/KDE (IBus/Fcitx/portal) remain later
-slices.
+a terminal it executes a line). GNOME/IBus delivery is in `odeyoh-ibus`; KDE
+Fcitx5/portal remain later slices.
+
+For GNOME/IBus sessions (requires a running `ibus-daemon`):
+
+```sh
+cargo run -p odeyoh-cli -- deliver --text "hola desde odeyoh" --method ibus
+# or run the daemon with: odeyohd --lang en --sink ibus
+./scripts/tests/ibus-live.sh   # live protocol test against isolated ibus-daemon
+```
 
 Offline evaluation from a predictions JSON object (fixture id → hypothesis):
 

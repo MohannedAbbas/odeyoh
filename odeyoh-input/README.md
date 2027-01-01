@@ -58,7 +58,8 @@ otherwise type with the virtual keyboard. `TextSink::deliver` gives the input
 method a short 300 ms window before falling back.
 
 **Caveat:** keyboard-level input means a newline is Return (it executes a line
-in a terminal). GNOME/KDE (IBus/Fcitx/portal) remain later slices.
+in a terminal). GNOME/IBus delivery lives in the separate `odeyoh-ibus` crate;
+KDE Fcitx5/portal remain later slices.
 
 Diagnostic without typing anything (it does upload a generated keymap):
 

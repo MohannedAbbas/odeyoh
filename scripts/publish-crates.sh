@@ -17,6 +17,7 @@ CRATES=(
   odeyoh-text
   odeyoh-asr
   odeyoh-input
+  odeyoh-ibus
   odeyohd
   odeyoh-cli
 )
