@@ -1,17 +1,19 @@
 use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::time::Duration;
 
 use clap::{Parser, ValueEnum};
 use odeyoh_asr::ParakeetEngine;
 #[cfg(feature = "whisper")]
 use odeyoh_asr::WhisperEngine;
 use odeyoh_audio::{AudioError, CaptureHandle, start_input};
-use odeyoh_core::{AsrEngine, Language, SinkError, TextSink};
-use odeyoh_input::{StdoutSink, WaylandTextDelivery};
+use odeyoh_core::{AsrEngine, Language, TextSink};
+use odeyoh_input::{FocusToken, StdoutSink, WaylandTextDelivery};
 use odeyoh_models::{ModelStore, find_model};
 use odeyohd::{
-    CaptureBackend, CaptureSession, Daemon, DaemonOptions, DaemonServer, default_socket_path,
+    CaptureBackend, CaptureSession, Daemon, DaemonOptions, DaemonServer, DictationSink,
+    default_socket_path,
 };
 
 #[derive(Debug, Parser)]
@@ -77,11 +79,21 @@ enum DaemonSink {
     Wayland(WaylandTextDelivery),
 }
 
-impl TextSink for DaemonSink {
-    fn deliver(&mut self, text: &str) -> Result<(), SinkError> {
+impl DictationSink for DaemonSink {
+    fn focus_token(&mut self) -> Result<FocusToken, String> {
         match self {
-            Self::Stdout(sink) => sink.deliver(text),
-            Self::Wayland(sink) => sink.deliver(text),
+            Self::Stdout(_) => Ok(FocusToken::unfocused()),
+            Self::Wayland(sink) => sink.focus_token().map_err(|error| error.to_string()),
+        }
+    }
+
+    fn deliver(&mut self, text: &str, focus: &FocusToken) -> Result<(), String> {
+        match self {
+            Self::Stdout(sink) => sink.deliver(text).map_err(|error| error.to_string()),
+            Self::Wayland(sink) => sink
+                .commit_text_if_focused(text, focus, Duration::from_millis(300))
+                .map(|_| ())
+                .map_err(|error| error.to_string()),
         }
     }
 }

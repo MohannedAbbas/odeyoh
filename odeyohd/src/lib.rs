@@ -10,7 +10,7 @@
 mod daemon;
 mod protocol;
 
-pub use daemon::{CaptureBackend, CaptureSession, Daemon, DaemonOptions};
+pub use daemon::{CaptureBackend, CaptureSession, Daemon, DaemonOptions, DictationSink};
 pub use protocol::{
     Command, ControlError, DaemonServer, Response, State, default_socket_path, send_command,
 };

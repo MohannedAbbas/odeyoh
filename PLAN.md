@@ -90,8 +90,10 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] Daemon slice: new `odeyohd` crate with `Daemon` session state machine, injectable `CaptureBackend`, JSON Unix-socket protocol, `DaemonServer` single-instance/stale-socket cleanup, CPAL capture backend, Parakeet/Whisper/fake engines, Wayland/stdout sinks; CLI `toggle|start|stop|cancel|status|shutdown` with `--socket`; unit/integration tests with fake audio/engine/sink plus binary start/status/shutdown test.
 - [x] Publish order includes `odeyohd` before `odeyoh-cli`; `publish_order.rs` now validates 9 members; CI/CD package-list loops updated.
 - [x] Manual daemon/hotkey check (2026-12-31, user, COSMIC): PR #6 merged; resident `odeyohd` + COSMIC shortcut bound to `odeyoh toggle` passed manual dictation test; user confirmed "manual test passed".
-- [ ] Next engineering slice: systemd user unit + focus-token/restore-window lock for `odeyohd`, then IBus/Fcitx/portal for GNOME/KDE.
-- [ ] Later: Whisper catalog/download entry, version bump + publish `odeyohd`/updated CLI (0.2.0), coverage/semver gates, reference app.
+- [x] Systemd user unit `contrib/systemd/odeyohd.service` + `docs/DAEMON.md` install/run instructions (graphical-session target, Restart=on-failure, optional env file).
+- [x] Focus guard: `odeyoh-input::FocusToken` (IME activation generation), `commit_text_if_focused` refuses delivery on focus change, `odeyohd::DictationSink` passes the token captured at Start to delivery; daemon tests cover capture-at-start and focus-failure stop/report. Non-IME terminal-to-terminal focus remains unguarded.
+- [ ] **Manual check (next):** install/start the systemd user service (`systemctl --user enable --now odeyohd.service`) and repeat the COSMIC shortcut dictation; verify service survives restart and focus guard behavior.
+- [ ] Then: IBus/Fcitx/portal for GNOME/KDE, Whisper catalog/download entry, version bump + publish `odeyohd`/updated CLI (0.2.0), coverage/semver gates, reference app.
 - [ ] Docs.rs/publish dry-run, semver/coverage gates, T2 nightly workflow.
 
 ---

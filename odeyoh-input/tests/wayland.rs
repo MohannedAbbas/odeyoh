@@ -1,4 +1,11 @@
-use odeyoh_input::chunk_text;
+use odeyoh_input::{FocusToken, chunk_text};
+
+#[test]
+fn unfocused_token_is_inert() {
+    let token = FocusToken::unfocused();
+    assert!(!token.is_ime_focused());
+    assert_eq!(token, FocusToken::unfocused());
+}
 
 #[test]
 fn chunk_text_handles_empty_and_short_input() {

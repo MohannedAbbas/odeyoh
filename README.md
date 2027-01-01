@@ -42,9 +42,11 @@ will change as external consumers appear.
   `odeyoh listen`, `odeyoh deliver`, `odeyoh devices`, `odeyoh models`, and the
   daemon control commands.
 
-Not yet: systemd user unit and focus-token lock for the daemon, IBus/Fcitx/portal
-backends for GNOME/KDE, GTK settings app, a catalog/download entry for Whisper,
-true streaming pre-edit. A live-microphone check passed on 2026-12-31 (48 kHz
+The daemon also ships a systemd user unit (`contrib/systemd/odeyohd.service`)
+and guards focus changes for IME-aware Wayland inputs. Not yet:
+IBus/Fcitx/portal backends for GNOME/KDE, focus locking between two non-IME
+terminals, GTK settings app, a catalog/download entry for Whisper, true
+streaming pre-edit. A live-microphone check passed on 2026-12-31 (48 kHz
 stereo, English and Spanish with real Parakeet), and the Wayland input-method-v2
 and virtual-keyboard paths were verified live on COSMIC. A T2 nightly workflow
 runs real Parakeet and Whisper model tests.

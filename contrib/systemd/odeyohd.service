@@ -1,0 +1,16 @@
+[Unit]
+Description=odeyoh dictation daemon
+Documentation=https://github.com/MohannedAbbas/odeyoh/blob/main/docs/DAEMON.md
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/odeyohd --lang en
+# Optional drop-in file with KEY=value lines, e.g. ODEYOH_MODEL_CACHE=/tmp/opencode/models
+EnvironmentFile=-%h/.config/odeyoh/odeyohd.env
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,12 +1,14 @@
 use std::f32::consts::TAU;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 use odeyoh_audio::AudioError;
-use odeyoh_core::{
-    AsrEngine, AsrError, Language, SinkError, TextSink, Transcript, TranscriptionRequest,
+use odeyoh_core::{AsrEngine, AsrError, Language, Transcript, TranscriptionRequest};
+use odeyoh_input::FocusToken;
+use odeyohd::{
+    CaptureBackend, CaptureSession, Command, Daemon, DaemonOptions, DictationSink, Response, State,
 };
-use odeyohd::{CaptureBackend, CaptureSession, Command, Daemon, DaemonOptions, Response, State};
 
 #[derive(Default)]
 struct CaptureState {
@@ -62,10 +64,20 @@ impl AsrEngine for RecordingEngine {
 
 struct RecordingSink {
     delivered: Arc<Mutex<Vec<String>>>,
+    fail_delivery: bool,
+    focus_calls: Arc<AtomicUsize>,
 }
 
-impl TextSink for RecordingSink {
-    fn deliver(&mut self, text: &str) -> Result<(), SinkError> {
+impl DictationSink for RecordingSink {
+    fn focus_token(&mut self) -> Result<FocusToken, String> {
+        self.focus_calls.fetch_add(1, Ordering::SeqCst);
+        Ok(FocusToken::unfocused())
+    }
+
+    fn deliver(&mut self, text: &str, _focus: &FocusToken) -> Result<(), String> {
+        if self.fail_delivery {
+            return Err("focus changed during recording".to_owned());
+        }
         self.delivered.lock().unwrap().push(text.to_owned());
         Ok(())
     }
@@ -76,13 +88,19 @@ struct Harness {
     requests: Arc<Mutex<Vec<TranscriptionRequest>>>,
     delivered: Arc<Mutex<Vec<String>>>,
     capture: Arc<Mutex<CaptureState>>,
+    focus_calls: Arc<AtomicUsize>,
 }
 
 impl Harness {
     fn new(options: DaemonOptions, capture_fails: bool) -> Self {
+        Self::with_failures(options, capture_fails, false)
+    }
+
+    fn with_failures(options: DaemonOptions, capture_fails: bool, delivery_fails: bool) -> Self {
         let requests = Arc::new(Mutex::new(Vec::new()));
         let delivered = Arc::new(Mutex::new(Vec::new()));
         let capture = Arc::new(Mutex::new(CaptureState::default()));
+        let focus_calls = Arc::new(AtomicUsize::new(0));
 
         let daemon = Daemon::new(
             Box::new(RecordingEngine {
@@ -91,6 +109,8 @@ impl Harness {
             }),
             Box::new(RecordingSink {
                 delivered: Arc::clone(&delivered),
+                fail_delivery: delivery_fails,
+                focus_calls: Arc::clone(&focus_calls),
             }),
             Box::new(FakeCapture {
                 state: Arc::clone(&capture),
@@ -104,6 +124,7 @@ impl Harness {
             requests,
             delivered,
             capture,
+            focus_calls,
         }
     }
 
@@ -279,6 +300,40 @@ fn shutdown_marks_the_daemon_for_exit() {
     let response = harness.daemon.handle_command(Command::Shutdown);
     assert!(response.ok);
     assert!(harness.daemon.shutdown_requested());
+}
+
+#[test]
+fn focus_token_is_captured_once_when_recording_starts() {
+    let mut harness = Harness::new(options(), false);
+    assert_eq!(harness.focus_calls.load(Ordering::SeqCst), 0);
+
+    assert!(harness.daemon.handle_command(Command::Start).ok);
+    assert_eq!(harness.focus_calls.load(Ordering::SeqCst), 1);
+
+    assert!(harness.daemon.handle_command(Command::Stop).ok);
+    assert_eq!(harness.focus_calls.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn delivery_failure_stops_recording_and_is_reported() {
+    let mut harness = Harness::with_failures(options(), false, true);
+    assert!(harness.daemon.handle_command(Command::Start).ok);
+
+    harness.send_audio(join(&[silence(300), sine(400), silence(800)]));
+    harness.daemon.poll_audio(Duration::from_millis(50));
+
+    let status = harness.daemon.handle_command(Command::Status);
+    assert_eq!(status.state, State::Idle);
+    assert!(!status.ok);
+    assert!(
+        status
+            .error
+            .as_deref()
+            .is_some_and(|error| error.contains("focus changed")),
+        "{status:?}"
+    );
+    assert_eq!(harness.capture.lock().unwrap().closes, 1);
+    assert!(harness.delivered().is_empty());
 }
 
 #[test]
