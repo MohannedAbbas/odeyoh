@@ -81,7 +81,9 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] Manual virtual-keyboard check (2026-12-31, user, COSMIC): `odeyoh deliver --text "hola desde virtual keyboard, con ñ y ¿qué tal?" --method virtual-keyboard --wait-ms 5000` typed the text (including `ñ` and `¿`) into the focused terminal/non-IME target; user confirmed "it worked".
 - [x] Unit-test modules added across `odeyoh-core` (language parsing), `odeyoh-audio` (RMS/ms conversion/mono downmix), `odeyoh-text` (whitespace/spacing/openers/vocabulary), `odeyoh-eval` (edit distance/error-rate edges), `odeyoh-models` (archive/file hashing).
 - [x] CD pipeline (`.github/workflows/cd.yml`): release verification (tag/version check, fmt, clippy, all-features tests, doctests, docs, package manifests) then crates.io publish job in `environment: crates.io` with `CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_API_TOKEN }}`; `scripts/publish-crates.sh` publishes in dependency order with idempotent re-run and retry; `docs/PUBLISHING.md` documents release flow; CI verifies `cargo package --list --locked`.
-- [ ] Next: merge the CD/unit-test PR, then trigger the CD pipeline (release `v0.1.0` or `workflow_dispatch`) to publish all crates to crates.io.
+- [x] CD/unit-test PR merged; release `v0.1.0` started publishing: `odeyoh-core`, `odeyoh-models`, `odeyoh-audio` reached crates.io.
+- [x] Fixed publish order failure: `odeyoh-asr` dev-depends on `odeyoh-eval` (and `odeyoh-audio`), so `odeyoh-eval` now publishes before `odeyoh-asr`; added `publish_order.rs` test that checks all normal/dev/build workspace dependencies and workspace membership.
+- [ ] Next: merge order-fix PR, re-run CD via `gh workflow run cd.yml --ref main` (idempotent skip for already-published crates) to publish `odeyoh-eval`, `odeyoh-text`, `odeyoh-asr`, `odeyoh-input`, `odeyoh-cli`.
 - [ ] Then engineering: daemon (`odeyohd`) + control socket + hotkey (branch/PR), IBus/Fcitx/portal for GNOME/KDE, Whisper catalog/download entry, coverage/semver gates, reference app.
 - [ ] Docs.rs/publish dry-run, semver/coverage gates, T2 nightly workflow.
 

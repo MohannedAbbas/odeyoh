@@ -1204,6 +1204,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.29",
+ "toml",
 ]
 
 [[package]]

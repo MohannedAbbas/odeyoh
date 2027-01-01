@@ -37,14 +37,17 @@ The script publishes in dependency order:
 1. `odeyoh-core`
 2. `odeyoh-models`
 3. `odeyoh-audio`
-4. `odeyoh-asr`
+4. `odeyoh-eval`
 5. `odeyoh-text`
-6. `odeyoh-eval`
+6. `odeyoh-asr` (its dev-dependencies include `odeyoh-audio` and `odeyoh-eval`)
 7. `odeyoh-input`
 8. `odeyoh-cli`
 
-It is safe to re-run: already-published versions are skipped, and failures
-caused by crates.io index propagation are retried with backoff.
+Every workspace dependency (normal, dev and build) must be published before its
+dependent; `odeyoh-cli/tests/publish_order.rs` parses this script and fails the
+fast suite if the order is wrong. It is safe to re-run: already-published
+versions are skipped, and failures caused by crates.io index propagation are
+retried with backoff.
 
 ## Cutting a release
 

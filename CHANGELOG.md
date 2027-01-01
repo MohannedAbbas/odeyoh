@@ -49,6 +49,11 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   `docs/PUBLISHING.md`; CI also runs `cargo package --list --locked` checks.
 - Package metadata: repository URL corrected to
   `https://github.com/MohannedAbbas/odeyoh`.
+- Fixed crates.io publish order: `odeyoh-eval` now precedes `odeyoh-asr`
+  because `odeyoh-asr` has dev-dependencies on `odeyoh-eval` and
+  `odeyoh-audio`. Added `odeyoh-cli/tests/publish_order.rs`, which validates
+  that the publish script covers all workspace members and places every
+  normal/dev/build workspace dependency before its dependent.
 - Wayland text delivery backend in `odeyoh-input`: `WaylandInputMethod` using
   `zwp_input_method_v2` (`commit_string` + `commit`, serial from `done`
   events), UTF-8-safe 4000-byte chunking, activation wait with timeout, and
