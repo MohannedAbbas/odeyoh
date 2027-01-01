@@ -76,3 +76,7 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   capture, English and Spanish dictated with real Parakeet, both accurate.
 - Real Whisper `ggml-large-v3-turbo-q5_0.bin` threshold test on 2026-12-31:
   WER 0.0 / CER 0.0 on both fixtures (~6 s per clip on CPU).
+- Manual Wayland delivery check (user-confirmed, 2026-12-31, COSMIC):
+  `odeyoh deliver --text "hola desde odeyoh"` succeeded, and three
+  `odeyoh listen --lang en|es --once --sink wayland` runs delivered transcripts
+  into focused text fields.

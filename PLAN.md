@@ -76,8 +76,9 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] T2 nightly workflow `.github/workflows/model-tests.yml`: caches/verifies Parakeet + Whisper models and runs gated threshold tests and fixture report; CI T1 now installs `libclang-dev`/`cmake` for `--all-features`.
 - [x] Wayland text delivery backend (`odeyoh-input::WaylandInputMethod`) via `zwp_input_method_v2`: connection/registry binding, seat input method, activation wait, `commit_string` + `commit` with serial from `done` events, UTF-8-safe 4000-byte chunking, `TextSink` impl. `wayland_probe` connects on COSMIC and binds `zwp_input_method_manager_v2`.
 - [x] CLI `odeyoh deliver --text <TEXT> [--wait-ms N]` and `odeyoh listen --sink stdout|wayland`; error paths tested; `listen` fails before opening the mic if Wayland is unavailable.
-- [ ] **Manual local-wayland check (next):** run `odeyoh deliver` / `listen --sink wayland` into a focused COSMIC text field (browser/GTK/Qt/COSMIC app) and confirm `commit_string` inserts text; test Ctrl-C flush live.
-- [ ] Then: fallback for clients without input-method-v2 (virtual keyboard/IBus/Fcitx for terminals and GNOME/KDE), daemon (`odeyohd`) + D-Bus contract, Whisper catalog/download entry, coverage/semver gates, reference app.
+- [x] Manual local-Wayland check (2026-12-31, user, COSMIC): `odeyoh deliver --text "hola desde odeyoh"` printed `delivered` and inserted into the focused app; `odeyoh listen --lang en|es --once --sink wayland` ran three times (English and Spanish) and delivered transcripts into the focused text field.
+- [ ] Next engineering slice: virtual-keyboard fallback for clients without input-method-v2 (terminals and non-IME apps) on COSMIC/wlroots, then daemon (`odeyohd`) + hotkey/control socket and IBus/Fcitx/portal for GNOME/KDE.
+- [ ] Later: Whisper catalog/download entry, coverage/semver gates, reference app.
 - [ ] Docs.rs/publish dry-run, semver/coverage gates, T2 nightly workflow.
 
 ---
