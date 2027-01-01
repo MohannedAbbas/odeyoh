@@ -1,0 +1,45 @@
+# odeyohd
+
+Resident dictation daemon for `odeyoh`. It owns the recording session (capture,
+VAD, ASR, text processing and Wayland delivery) and exposes a small JSON-over-
+Unix-socket control protocol so a desktop shortcut can call `odeyoh toggle`.
+
+```text
+odeyohd [--socket <PATH>] [--lang en|es] [--engine auto|parakeet|whisper|fake]
+        [--model <PATH>] [--fake-transcript <TEXT>] [--spoken-punctuation]
+        [--device <ID>] [--sink wayland|stdout]
+```
+
+- Default socket: `$XDG_RUNTIME_DIR/odeyoh/odeyohd.sock`.
+- Default engine `auto`: cached Parakeet model (`odeyoh models install parakeet`),
+  or `--model <DIR>` / `ODEYOH_MODEL_DIR`.
+- `--engine whisper` requires the `whisper` feature and a GGML file via
+  `--model <FILE>` or `ODEYOH_WHISPER_MODEL`.
+- Default sink `wayland`: input-method-v2 with virtual-keyboard fallback.
+  `--sink stdout` is useful for debugging without typing into windows.
+- The microphone is opened only while recording. `Stop`/`Toggle` flush the
+  in-progress utterance and deliver it; `Cancel` discards it; `Shutdown` exits.
+
+## Library
+
+The crate exposes the pieces other frontends/tests can reuse:
+
+- `Command`, `Response`, `State` — control protocol types (serde JSON, newline
+  framed on the socket);
+- `send_command(path, &Command)` — client used by `odeyoh toggle/status/...`;
+- `DaemonServer::bind(path)` / `run(&mut Daemon)` — single-instance Unix-socket
+  server (removes stale sockets, refuses a live second instance, deletes the
+  socket on drop);
+- `Daemon` + `CaptureBackend`/`CaptureSession`/`DaemonOptions` — session state
+  machine testable with fake capture/engine/sink.
+
+```rust,no_run
+use odeyohd::{Command, send_command};
+
+let response = send_command(std::path::Path::new("/run/user/1000/odeyoh/odeyohd.sock"), &Command::Status)?;
+println!("{}", response.state);
+# Ok::<(), odeyohd::ControlError>(())
+```
+
+See [docs/DAEMON.md](../docs/DAEMON.md) for running it and binding a COSMIC
+shortcut.

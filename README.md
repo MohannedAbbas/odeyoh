@@ -34,15 +34,20 @@ will change as external consumers appear.
   - `WaylandTextDelivery` tries the input method first and falls back to the
     virtual keyboard. `odeyoh deliver` and `odeyoh listen --sink wayland` use
     it.
+- **Resident daemon `odeyohd`** with a JSON-over-Unix-socket control protocol:
+  `odeyoh toggle/start/stop/cancel/status/shutdown`, so a COSMIC shortcut can
+  call `odeyoh toggle`. See [docs/DAEMON.md](docs/DAEMON.md).
 - Stdout/file-style sinks (`odeyoh-input`).
 - A CLI over all of the above: `odeyoh transcribe`, `odeyoh report`,
-  `odeyoh listen`, `odeyoh deliver`, `odeyoh devices` and `odeyoh models`.
+  `odeyoh listen`, `odeyoh deliver`, `odeyoh devices`, `odeyoh models`, and the
+  daemon control commands.
 
-Not yet: daemon/hotkey, IBus/Fcitx/portal backends for GNOME/KDE, GTK settings
-app, a catalog/download entry for Whisper, true streaming pre-edit. A
-live-microphone check passed on 2026-12-31 (48 kHz stereo, English and Spanish
-with real Parakeet), and the input-method-v2 path was verified live on COSMIC.
-A T2 nightly workflow runs real Parakeet and Whisper model tests.
+Not yet: systemd user unit and focus-token lock for the daemon, IBus/Fcitx/portal
+backends for GNOME/KDE, GTK settings app, a catalog/download entry for Whisper,
+true streaming pre-edit. A live-microphone check passed on 2026-12-31 (48 kHz
+stereo, English and Spanish with real Parakeet), and the Wayland input-method-v2
+and virtual-keyboard paths were verified live on COSMIC. A T2 nightly workflow
+runs real Parakeet and Whisper model tests.
 
 ## Workspace layout
 
@@ -56,8 +61,9 @@ Each crate lives in its own top-level subfolder:
 | `odeyoh-models/` | `odeyoh-models` | Model catalog, cache, checksums and installer. |
 | `odeyoh-text/` | `odeyoh-text` | English/Spanish text pipeline and vocabulary. |
 | `odeyoh-eval/` | `odeyoh-eval` | WER/CER metrics. |
-| `odeyoh-input/` | `odeyoh-input` | Text sinks; future delivery backends. |
-| `odeyoh-cli/` | `odeyoh-cli` | The `odeyoh` binary. |
+| `odeyoh-input/` | `odeyoh-input` | Stdout sinks, Wayland IM + virtual keyboard delivery. |
+| `odeyohd/` | `odeyohd` | Resident dictation daemon + Unix control socket. |
+| `odeyoh-cli/` | `odeyoh-cli` | The `odeyoh` binary, including daemon control commands. |
 | `fixtures/` | — | WAV fixtures and `manifest.toml`. |
 
 ## Try the CLI
@@ -196,6 +202,25 @@ parakeet-tdt-0.6b-v3-int8/
 ```
 
 See [`transcribe-rs` model links](https://github.com/cjpais/transcribe-rs#model-downloads).
+
+## Daemon and hotkey
+
+```sh
+# terminal 1: keep the daemon running (uses cached Parakeet + Wayland delivery)
+export ODEYOH_MODEL_CACHE=/tmp/opencode/models
+cargo run -p odeyohd -- --lang en
+
+# terminal 2: bind this command to a COSMIC shortcut
+cargo run -p odeyoh-cli -- toggle
+
+cargo run -p odeyoh-cli -- status
+cargo run -p odeyoh-cli -- shutdown
+```
+
+The daemon opens the microphone only while recording and delivers through the
+same input-method-v2 / virtual-keyboard fallback as `listen --sink wayland`.
+Full instructions, including the COSMIC shortcut steps, are in
+[docs/DAEMON.md](docs/DAEMON.md).
 
 ## Development and releases
 

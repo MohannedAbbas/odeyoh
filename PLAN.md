@@ -47,8 +47,9 @@ odeyoh/
   odeyoh-models/             # catalog, cache, checksums, downloader/installer
   odeyoh-text/               # English/Spanish text pipeline, vocabularies
   odeyoh-eval/               # WER/CER + evaluation helpers
-  odeyoh-input/              # sink/delivery contract, simple sinks first
-  odeyoh-cli/                # `odeyoh` binary (first consumer)
+  odeyoh-input/              # sinks + Wayland IM / virtual-keyboard delivery
+  odeyohd/                   # resident daemon + Unix control socket
+  odeyoh-cli/                # `odeyoh` binary + daemon control client
   .github/workflows/ci.yml   # T0/T1 checks
 ```
 
@@ -85,8 +86,11 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] Fixed publish order failure: `odeyoh-asr` dev-depends on `odeyoh-eval` (and `odeyoh-audio`), so `odeyoh-eval` now publishes before `odeyoh-asr`; added `publish_order.rs` test that checks all normal/dev/build workspace dependencies and workspace membership.
 - [x] Order-fix PR #4 merged; re-run CD published `odeyoh-eval`, `odeyoh-text`, `odeyoh-asr`, `odeyoh-input`; `odeyoh-cli` hit crates.io `429 Too Many Requests` ("published too many new crates") after the burst of 7 new crates.
 - [x] Publish script now retries `429` rate limits (60 s default, configurable for tests); added `scripts/tests/publish-crates-rate-limit.sh` fake-cargo regression test and wired it into CI/CD verification.
-- [ ] Next: merge rate-limit PR, re-run CD from `main` to publish the remaining `odeyoh-cli` 0.1.0; confirm all 8 crates at 0.1.0.
-- [ ] Then engineering: daemon (`odeyohd`) + control socket + hotkey (branch/PR), IBus/Fcitx/portal for GNOME/KDE, Whisper catalog/download entry, coverage/semver gates, reference app.
+- [x] Rate-limit PR #5 merged; CD re-run succeeded; all 8 crates at 0.1.0 are on crates.io (including `odeyoh-cli`).
+- [x] Daemon slice: new `odeyohd` crate with `Daemon` session state machine, injectable `CaptureBackend`, JSON Unix-socket protocol, `DaemonServer` single-instance/stale-socket cleanup, CPAL capture backend, Parakeet/Whisper/fake engines, Wayland/stdout sinks; CLI `toggle|start|stop|cancel|status|shutdown` with `--socket`; unit/integration tests with fake audio/engine/sink plus binary start/status/shutdown test.
+- [x] Publish order includes `odeyohd` before `odeyoh-cli`; `publish_order.rs` now validates 9 members; CI/CD package-list loops updated.
+- [ ] **Manual daemon/hotkey check (next):** run `odeyohd`, bind a COSMIC shortcut to `odeyoh toggle`, click a target, speak, press again, confirm text lands; test `status`, `cancel`, `shutdown`.
+- [ ] Then: systemd user unit + focus-token lock, IBus/Fcitx/portal for GNOME/KDE, Whisper catalog/download entry, coverage/semver gates, reference app.
 - [ ] Docs.rs/publish dry-run, semver/coverage gates, T2 nightly workflow.
 
 ---
