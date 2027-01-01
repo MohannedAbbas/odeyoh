@@ -7,13 +7,15 @@
 
 set -euo pipefail
 
+# Every workspace dependency (normal, dev and build) must appear before the
+# crate that depends on it; odeyoh-cli/tests/publish_order.rs enforces this.
 CRATES=(
   odeyoh-core
   odeyoh-models
   odeyoh-audio
-  odeyoh-asr
-  odeyoh-text
   odeyoh-eval
+  odeyoh-text
+  odeyoh-asr
   odeyoh-input
   odeyoh-cli
 )
