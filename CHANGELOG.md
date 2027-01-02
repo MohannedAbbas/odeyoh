@@ -10,13 +10,16 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 ### Added
 
 - `odeyoh-settings` recording indicator: while `odeyohd` is recording (toggled
-  from the shortcut, app, or panel menu), the StatusNotifierItem panel icon
-  switches to an Adwaita-green (`#2ec27e`) background, title
-  `odeyoh (recording)`, and a "Recording — listening for dictation" tooltip;
-  it returns to the normal icon when recording stops. Daemon status polling is
-  now 500 ms so shortcut toggles update the panel promptly. Also fixed
-  single-instance activation to present the existing window instead of opening
-  another window/tray indicator.
+  from the shortcut, app, or panel menu), the StatusNotifierItem swaps to the
+  dedicated listening icon (`contrib/desktop/dev.odeyoh.Settings-listening.png`,
+  bright green background, installed as `dev.odeyoh.Settings-listening`) and
+  switches its title to `odeyoh (recording)` with a "Recording — listening for
+  dictation" tooltip; it returns to the normal icon when recording stops.
+  Both `IconName` and the 64/32px `IconPixmap` swap so COSMIC and other tray
+  hosts render the listening artwork. Daemon status polling is now 500 ms so
+  shortcut toggles update the panel promptly. Also fixed single-instance
+  activation to present the existing window instead of opening another
+  window/tray indicator.
 - `odeyoh-settings` panel indicator: registers a StatusNotifierItem icon
   (`ksni` 0.3.9, blocking/async-io, no tokio) with the odeyoh icon, left-click
   to show the window, and menu actions **Open settings**, **Start / stop
@@ -51,13 +54,15 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 
 ### Fixed
 
-- Install the `odeyoh Settings` desktop entry and its icon
+- Install the `odeyoh Settings` desktop entry and its icons
   (`contrib/desktop/dev.odeyoh.Settings.desktop` +
-  `dev.odeyoh.Settings.png` → `~/.local/share/applications/` and
+  `dev.odeyoh.Settings.png` + `dev.odeyoh.Settings-listening.png` →
+  `~/.local/share/applications/` and
   `~/.local/share/icons/hicolor/512x512/apps/`) with
   `make install SETTINGS=1` / `install-local.sh --settings`, so the settings
-  app appears with the odeyoh icon in the application menu; uninstall removes
-  both too. Added `--icon-dir` and updated the install-script regression test.
+  app appears with the odeyoh icon in the application menu and can show the
+  green listening icon in the panel; uninstall removes them too. Added
+  `--icon-dir` and updated the install-script regression test.
 
 ## [0.3.1] - 2027-01-02
 

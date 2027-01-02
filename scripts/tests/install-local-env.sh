@@ -19,12 +19,17 @@ test -f "${repo_root}/contrib/desktop/dev.odeyoh.Settings.png" || {
   echo "missing app icon template contrib/desktop/dev.odeyoh.Settings.png" >&2
   exit 1
 }
+test -f "${repo_root}/contrib/desktop/dev.odeyoh.Settings-listening.png" || {
+  echo "missing listening icon template contrib/desktop/dev.odeyoh.Settings-listening.png" >&2
+  exit 1
+}
 cp "${repo_root}/scripts/install-local.sh" "${fake_repo}/scripts/install-local.sh"
 chmod +x "${fake_repo}/scripts/install-local.sh"
 cp "${repo_root}/contrib/systemd/odeyohd.service" "${fake_repo}/contrib/systemd/odeyohd.service"
 mkdir -p "${fake_repo}/contrib/desktop"
 cp "${repo_root}/contrib/desktop/dev.odeyoh.Settings.desktop" "${fake_repo}/contrib/desktop/dev.odeyoh.Settings.desktop"
 cp "${repo_root}/contrib/desktop/dev.odeyoh.Settings.png" "${fake_repo}/contrib/desktop/dev.odeyoh.Settings.png"
+cp "${repo_root}/contrib/desktop/dev.odeyoh.Settings-listening.png" "${fake_repo}/contrib/desktop/dev.odeyoh.Settings-listening.png"
 : > "${fake_repo}/Cargo.toml"
 for binary in odeyohd odeyoh odeyoh-settings; do
   printf '#!/usr/bin/env bash\nexit 0\n' > "${fake_repo}/target/release/${binary}"
@@ -56,14 +61,23 @@ unit_path="${unit_dir}/odeyohd.service"
 env_path="${config_dir}/odeyohd.env"
 desktop_path="${desktop_dir}/dev.odeyoh.Settings.desktop"
 icon_path="${icon_dir}/dev.odeyoh.Settings.png"
+listening_icon_path="${icon_dir}/dev.odeyoh.Settings-listening.png"
 
 [[ -f "${unit_path}" ]] || { echo "missing unit file ${unit_path}" >&2; exit 1; }
 [[ -f "${env_path}" ]] || { echo "missing env file ${env_path}" >&2; exit 1; }
 [[ -x "${prefix}/bin/odeyoh-settings" ]] || { echo "settings binary was not installed" >&2; exit 1; }
 [[ -f "${desktop_path}" ]] || { echo "missing desktop entry ${desktop_path}" >&2; exit 1; }
 [[ -f "${icon_path}" ]] || { echo "missing installed icon ${icon_path}" >&2; exit 1; }
+[[ -f "${listening_icon_path}" ]] || {
+  echo "missing installed listening icon ${listening_icon_path}" >&2
+  exit 1
+}
 cmp -s "${repo_root}/contrib/desktop/dev.odeyoh.Settings.png" "${icon_path}" || {
   echo "installed icon does not match contrib template" >&2
+  exit 1
+}
+cmp -s "${repo_root}/contrib/desktop/dev.odeyoh.Settings-listening.png" "${listening_icon_path}" || {
+  echo "installed listening icon does not match contrib template" >&2
   exit 1
 }
 grep -q '^Type=Application$' "${desktop_path}" || {
@@ -140,6 +154,10 @@ grep -q "^ODEYOH_MODEL_CACHE=${models2}$" "${env_path}" || {
 }
 [[ ! -e "${icon_path}" ]] || {
   echo "odeyoh settings icon should be removed on uninstall" >&2
+  exit 1
+}
+[[ ! -e "${listening_icon_path}" ]] || {
+  echo "odeyoh settings listening icon should be removed on uninstall" >&2
   exit 1
 }
 [[ -f "${env_path}" ]] || {
