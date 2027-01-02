@@ -1410,7 +1410,7 @@ dependencies = [
 
 [[package]]
 name = "odeyoh-asr"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "odeyoh-audio",
  "odeyoh-core",
@@ -1424,7 +1424,7 @@ dependencies = [
 
 [[package]]
 name = "odeyoh-audio"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "cpal",
  "hound",
@@ -1435,7 +1435,7 @@ dependencies = [
 
 [[package]]
 name = "odeyoh-cli"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "clap",
  "ctrlc",
@@ -1459,7 +1459,7 @@ dependencies = [
 
 [[package]]
 name = "odeyoh-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "thiserror 2.0.29",
@@ -1467,7 +1467,7 @@ dependencies = [
 
 [[package]]
 name = "odeyoh-eval"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "odeyoh-core",
  "serde",
@@ -1478,7 +1478,7 @@ dependencies = [
 
 [[package]]
 name = "odeyoh-fcitx"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "odeyoh-core",
  "tempfile",
@@ -1488,7 +1488,7 @@ dependencies = [
 
 [[package]]
 name = "odeyoh-ibus"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "odeyoh-core",
  "tempfile",
@@ -1498,7 +1498,7 @@ dependencies = [
 
 [[package]]
 name = "odeyoh-input"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "odeyoh-core",
  "tempfile",
@@ -1509,7 +1509,7 @@ dependencies = [
 
 [[package]]
 name = "odeyoh-models"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "flate2",
  "sha2",
@@ -1521,7 +1521,7 @@ dependencies = [
 
 [[package]]
 name = "odeyoh-portal"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "odeyoh-core",
  "thiserror 2.0.29",
@@ -1530,7 +1530,7 @@ dependencies = [
 
 [[package]]
 name = "odeyoh-text"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "odeyoh-core",
  "regex",
@@ -1538,7 +1538,7 @@ dependencies = [
 
 [[package]]
 name = "odeyohd"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "clap",
  "odeyoh-asr",
