@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-set(ODEYOH_FCITX5_VERSION "0.2.0" CACHE STRING "odeyoh workspace version")
+set(ODEYOH_FCITX5_VERSION "0.3.0" CACHE STRING "odeyoh workspace version")
 project(odeyoh-fcitx5 VERSION ${ODEYOH_FCITX5_VERSION} LANGUAGES CXX)
 
 include(GNUInstallDirs)

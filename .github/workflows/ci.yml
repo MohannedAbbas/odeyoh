@@ -122,7 +122,7 @@ jobs:
           echo "LIBCLANG_PATH=$LIBCLANG_DIR" >> "$GITHUB_ENV"
           echo "Using LIBCLANG_PATH=$LIBCLANG_DIR"
 
-      - name: Check public API against published 0.2.0 crates
+      - name: Check public API against published crates.io baseline
         uses: obi1kenobi/cargo-semver-checks-action@v2
         with:
           version: '0.52.0'
@@ -133,6 +133,9 @@ jobs:
   audit:
     name: Security audit
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v7
         with:
