@@ -126,9 +126,6 @@ jobs:
         uses: obi1kenobi/cargo-semver-checks-action@v2
         with:
           version: '0.52.0'
-          # The delivery backends are not published to crates.io yet; remove
-          # these excludes once they have a registry release to compare against.
-          exclude: odeyoh-ibus,odeyoh-fcitx,odeyoh-portal
 
   audit:
     name: Security audit
