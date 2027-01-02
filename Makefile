@@ -14,7 +14,7 @@ INSTALL_FLAGS := --prefix "$(PREFIX)" \
 	$(if $(filter 1,$(SETTINGS)),--settings,) \
 	$(if $(filter 1,$(SKIP_MODEL)),--skip-model,)
 
-.PHONY: install uninstall status logs coverage
+.PHONY: install uninstall status logs coverage publish-dry-run
 
 ## Build, install and (re)start odeyohd as a systemd user service.
 install:
@@ -35,3 +35,7 @@ logs:
 ## Run the coverage gates (requires cargo-llvm-cov + llvm-tools-preview).
 coverage:
 	./scripts/coverage.sh
+
+## Package and verify all crates with cargo publish --dry-run (no upload).
+publish-dry-run:
+	./scripts/publish-dry-run.sh

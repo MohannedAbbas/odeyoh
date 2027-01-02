@@ -6,6 +6,12 @@ rust-version.workspace = true
 license.workspace = true
 description = "GTK4/libadwaita reference settings and indicator app for odeyoh"
 repository.workspace = true
+readme = "README.md"
+keywords = ["gtk4", "libadwaita", "settings", "speech-to-text", "desktop"]
+categories = ["gui", "multimedia::audio"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [[bin]]
 name = "odeyoh-settings"

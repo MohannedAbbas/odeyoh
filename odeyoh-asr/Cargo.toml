@@ -6,6 +6,12 @@ rust-version.workspace = true
 license.workspace = true
 description = "ASR engine adapters for odeyoh"
 repository.workspace = true
+readme = "README.md"
+keywords = ["speech-recognition", "asr", "parakeet", "whisper", "onnx"]
+categories = ["multimedia::audio", "artificial-intelligence"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [features]
 default = ["parakeet"]

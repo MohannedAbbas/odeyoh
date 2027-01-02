@@ -6,6 +6,12 @@ rust-version.workspace = true
 license.workspace = true
 description = "Command-line interface for odeyoh"
 repository.workspace = true
+readme = "README.md"
+keywords = ["cli", "speech-to-text", "dictation", "transcription", "linux"]
+categories = ["command-line-utilities", "multimedia::audio"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [[bin]]
 name = "odeyoh"

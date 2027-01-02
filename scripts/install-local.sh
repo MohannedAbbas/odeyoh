@@ -238,8 +238,8 @@ install -m 0755 "${src_bin}/odeyohd" "${bin_dir}/odeyohd"
 install -m 0755 "${src_bin}/odeyoh" "${bin_dir}/odeyoh"
 if (( settings )); then
   desktop_template="${repo_root}/contrib/desktop/dev.odeyoh.Settings.desktop"
-  icon_template="${repo_root}/contrib/desktop/dev.odeyoh.Settings.png"
-  listening_icon_template="${repo_root}/contrib/desktop/dev.odeyoh.Settings-listening.png"
+  icon_template="${repo_root}/odeyoh-settings/assets/dev.odeyoh.Settings.png"
+  listening_icon_template="${repo_root}/odeyoh-settings/assets/dev.odeyoh.Settings-listening.png"
   if [[ ! -f "${desktop_template}" ]]; then
     echo "error: missing desktop entry template at ${desktop_template}" >&2
     exit 1

@@ -15,21 +15,21 @@ test -f "${repo_root}/contrib/desktop/dev.odeyoh.Settings.desktop" || {
   echo "missing desktop entry template contrib/desktop/dev.odeyoh.Settings.desktop" >&2
   exit 1
 }
-test -f "${repo_root}/contrib/desktop/dev.odeyoh.Settings.png" || {
-  echo "missing app icon template contrib/desktop/dev.odeyoh.Settings.png" >&2
+test -f "${repo_root}/odeyoh-settings/assets/dev.odeyoh.Settings.png" || {
+  echo "missing app icon template odeyoh-settings/assets/dev.odeyoh.Settings.png" >&2
   exit 1
 }
-test -f "${repo_root}/contrib/desktop/dev.odeyoh.Settings-listening.png" || {
-  echo "missing listening icon template contrib/desktop/dev.odeyoh.Settings-listening.png" >&2
+test -f "${repo_root}/odeyoh-settings/assets/dev.odeyoh.Settings-listening.png" || {
+  echo "missing listening icon template odeyoh-settings/assets/dev.odeyoh.Settings-listening.png" >&2
   exit 1
 }
 cp "${repo_root}/scripts/install-local.sh" "${fake_repo}/scripts/install-local.sh"
 chmod +x "${fake_repo}/scripts/install-local.sh"
 cp "${repo_root}/contrib/systemd/odeyohd.service" "${fake_repo}/contrib/systemd/odeyohd.service"
-mkdir -p "${fake_repo}/contrib/desktop"
+mkdir -p "${fake_repo}/contrib/desktop" "${fake_repo}/odeyoh-settings/assets"
 cp "${repo_root}/contrib/desktop/dev.odeyoh.Settings.desktop" "${fake_repo}/contrib/desktop/dev.odeyoh.Settings.desktop"
-cp "${repo_root}/contrib/desktop/dev.odeyoh.Settings.png" "${fake_repo}/contrib/desktop/dev.odeyoh.Settings.png"
-cp "${repo_root}/contrib/desktop/dev.odeyoh.Settings-listening.png" "${fake_repo}/contrib/desktop/dev.odeyoh.Settings-listening.png"
+cp "${repo_root}/odeyoh-settings/assets/dev.odeyoh.Settings.png" "${fake_repo}/odeyoh-settings/assets/dev.odeyoh.Settings.png"
+cp "${repo_root}/odeyoh-settings/assets/dev.odeyoh.Settings-listening.png" "${fake_repo}/odeyoh-settings/assets/dev.odeyoh.Settings-listening.png"
 : > "${fake_repo}/Cargo.toml"
 for binary in odeyohd odeyoh odeyoh-settings; do
   printf '#!/usr/bin/env bash\nexit 0\n' > "${fake_repo}/target/release/${binary}"
@@ -72,12 +72,12 @@ listening_icon_path="${icon_dir}/dev.odeyoh.Settings-listening.png"
   echo "missing installed listening icon ${listening_icon_path}" >&2
   exit 1
 }
-cmp -s "${repo_root}/contrib/desktop/dev.odeyoh.Settings.png" "${icon_path}" || {
-  echo "installed icon does not match contrib template" >&2
+cmp -s "${repo_root}/odeyoh-settings/assets/dev.odeyoh.Settings.png" "${icon_path}" || {
+  echo "installed icon does not match odeyoh-settings asset" >&2
   exit 1
 }
-cmp -s "${repo_root}/contrib/desktop/dev.odeyoh.Settings-listening.png" "${listening_icon_path}" || {
-  echo "installed listening icon does not match contrib template" >&2
+cmp -s "${repo_root}/odeyoh-settings/assets/dev.odeyoh.Settings-listening.png" "${listening_icon_path}" || {
+  echo "installed listening icon does not match odeyoh-settings asset" >&2
   exit 1
 }
 grep -q '^Type=Application$' "${desktop_path}" || {

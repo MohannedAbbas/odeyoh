@@ -6,6 +6,12 @@ rust-version.workspace = true
 license.workspace = true
 description = "Core types, traits and contracts for odeyoh"
 repository.workspace = true
+readme = "README.md"
+keywords = ["speech-to-text", "asr", "audio", "traits", "linux"]
+categories = ["multimedia::audio", "text-processing"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [features]
 test-util = []

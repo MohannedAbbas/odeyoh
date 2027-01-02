@@ -6,6 +6,12 @@ rust-version.workspace = true
 license.workspace = true
 description = "Text sink and future desktop delivery backends for odeyoh"
 repository.workspace = true
+readme = "README.md"
+keywords = ["wayland", "linux", "text-input", "speech-to-text", "accessibility"]
+categories = ["os::linux-apis", "accessibility"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [dependencies]
 odeyoh-core.workspace = true

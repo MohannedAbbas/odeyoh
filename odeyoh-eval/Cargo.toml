@@ -6,6 +6,12 @@ rust-version.workspace = true
 license.workspace = true
 description = "WER, CER and evaluation helpers for odeyoh"
 repository.workspace = true
+readme = "README.md"
+keywords = ["wer", "cer", "evaluation", "speech-to-text", "benchmark"]
+categories = ["text-processing", "development-tools"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [dependencies]
 odeyoh-core.workspace = true

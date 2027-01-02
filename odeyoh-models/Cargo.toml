@@ -6,6 +6,12 @@ rust-version.workspace = true
 license.workspace = true
 description = "Model catalog, checksum verification, cache and installer for odeyoh"
 repository.workspace = true
+readme = "README.md"
+keywords = ["speech-to-text", "model-download", "checksums", "parakeet", "whisper"]
+categories = ["multimedia::audio", "filesystem"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [dependencies]
 flate2.workspace = true

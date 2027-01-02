@@ -161,10 +161,11 @@ cargo run -p odeyoh-settings -- --socket /tmp/odeyohd.sock --config /tmp/odeyohd
 ```
 
 `--settings` installs the desktop entry
-`~/.local/share/applications/dev.odeyoh.Settings.desktop` and its app icon
-`~/.local/share/icons/hicolor/512x512/apps/dev.odeyoh.Settings.png` (templates
-in `contrib/desktop/`) so the app appears with the odeyoh icon in the desktop
-application menu; `make uninstall` removes both. Use `--desktop-dir` /
+`~/.local/share/applications/dev.odeyoh.Settings.desktop` and its app icons
+`~/.local/share/icons/hicolor/512x512/apps/dev.odeyoh.Settings.png` and
+`dev.odeyoh.Settings-listening.png` (desktop entry in `contrib/desktop/`, icons
+in `odeyoh-settings/assets/`) so the app appears with the odeyoh icon in the
+desktop application menu; `make uninstall` removes them. Use `--desktop-dir` /
 `--icon-dir` to override the target directories. If you installed the app
 before these files existed, re-run `make install SETTINGS=1` or
 `./scripts/install-local.sh --settings --skip-build`.
