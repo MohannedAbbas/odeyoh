@@ -5,6 +5,13 @@ on:
     - cron: "0 3 * * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: model-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
@@ -13,6 +20,7 @@ jobs:
   parakeet:
     name: Parakeet real-model thresholds
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       ODEYOH_MODEL_CACHE: /home/runner/.cache/odeyoh/models
     steps:
@@ -25,6 +33,9 @@ jobs:
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
 
       - name: Cache Parakeet model
         uses: actions/cache@v4
@@ -44,9 +55,10 @@ jobs:
   whisper:
     name: Whisper real-model thresholds
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
-      ODEYOH_WHISPER_MODEL: /home/runner/.cache/odeyoh/whisper/ggml-large-v3-turbo-q5_0.bin
-      WHISPER_SHA256: 394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2
+      ODEYOH_MODEL_CACHE: /home/runner/.cache/odeyoh/models
+      ODEYOH_WHISPER_MODEL: /home/runner/.cache/odeyoh/models/whisper-large-v3-turbo-q5_0/ggml-large-v3-turbo-q5_0.bin
     steps:
       - uses: actions/checkout@v7
         with:
@@ -64,21 +76,17 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
       - name: Cache Whisper model
         uses: actions/cache@v4
         with:
-          path: /home/runner/.cache/odeyoh/whisper
-          key: odeyoh-whisper-ggml-large-v3-turbo-q5_0-394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2
+          path: /home/runner/.cache/odeyoh/models
+          key: odeyoh-model-whisper-large-v3-turbo-q5_0-394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2
 
-      - name: Download Whisper model if not cached
-        run: |
-          mkdir -p "$(dirname "$ODEYOH_WHISPER_MODEL")"
-          if [ ! -f "$ODEYOH_WHISPER_MODEL" ]; then
-            curl -fsSL "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin" -o "$ODEYOH_WHISPER_MODEL"
-          fi
-
-      - name: Verify Whisper model checksum
-        run: echo "$WHISPER_SHA256  $ODEYOH_WHISPER_MODEL" | sha256sum -c -
+      - name: Install or verify cached Whisper model
+        run: cargo run -p odeyoh-cli -- models install whisper
 
       - name: Whisper threshold test
         run: cargo test -p odeyoh-asr --features whisper --test whisper_models -- --ignored --nocapture

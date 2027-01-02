@@ -9,6 +9,8 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 
 ### Added
 
+- T2 nightly workflow polish: `Model tests (T2)` now runs with `contents: read`, concurrency cancellation, 30-minute job timeouts and cargo caching; the Whisper job installs/verifies its pinned model through `odeyoh models install whisper` (shared cache layout, catalog SHA-256) instead of manual curl + checksum.
+- Added [`docs/manual-checks.md`](docs/manual-checks.md): manual sign-off log for microphone/Wayland/daemon checks plus the COSMIC settings/panel and input-method checklists; `AGENTS.md` now points to it.
 - Package and docs.rs metadata for all 13 workspace crates: explicit
   `readme = "README.md"`, `keywords`, `categories`, existing
   `repository.workspace = true`, and `[package.metadata.docs.rs]

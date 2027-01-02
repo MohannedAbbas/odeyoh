@@ -311,8 +311,9 @@ options, are in [docs/DAEMON.md](docs/DAEMON.md).
 
 ## Development and releases
 
-TDD is mandatory here. See [AGENTS.md](AGENTS.md), [PLAN.md](PLAN.md) and
-[docs/PUBLISHING.md](docs/PUBLISHING.md).
+TDD is mandatory here. See [AGENTS.md](AGENTS.md), [PLAN.md](PLAN.md),
+[docs/PUBLISHING.md](docs/PUBLISHING.md) and the manual sign-off checklist in
+[docs/manual-checks.md](docs/manual-checks.md).
 
 Changes go through branches and PRs (`main` is protected). Publishing to
 crates.io runs in the CD workflow on GitHub Release publication (or manual
