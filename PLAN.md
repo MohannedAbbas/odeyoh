@@ -108,7 +108,7 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] Semver gate in CI: `cargo-semver-checks` job (0.52.0) compares published crates against the 0.2.0 crates.io baseline; not-yet-published backends (`odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-portal`) are excluded until their first release. Verified locally: workspace check passes (208 checks per published crate) with and without `--all-features`.
 - [x] Version bump to 0.3.0 merged; fixed `Security audit` job permission (`checks: write`) so the action can publish its check run on `main` pushes. The earlier manual `v0.3.0` GitHub Release/tag failed verification because Cargo.toml was still 0.2.0 and no crates were published; GitHub's immutable-release rule now rejects reusing `v0.3.0` even after deleting the failed release/tag, so the release is re-cut as `0.3.1` (same content).
 - [x] Version bump to 0.3.1 across `[workspace.package]`, `[workspace.dependencies]`, Cargo.lock, CHANGELOG, README, PUBLISHING, fcitx addon default and PLAN.
-- [ ] After merge: tag/release `v0.3.1`, watch CD publish all 12 crates, then remove the `odeyoh-ibus`/`odeyoh-fcitx`/`odeyoh-portal` semver excludes now that they have a crates.io baseline.
+- [x] `v0.3.1` tagged/released (GitHub release 2027-01-02); CD run `53223670948` succeeded and published all 12 crates at `0.3.1`, including the first crates.io releases of `odeyoh-ibus`, `odeyoh-fcitx` and `odeyoh-portal`. Removed the three semver excludes now that they have a published baseline.
 - [ ] Next: reference app (settings/indicator UI on top of `odeyohd`), docs.rs metadata/publish dry-run.
 - [ ] Docs.rs/publish dry-run, T2 nightly workflow polish.
 

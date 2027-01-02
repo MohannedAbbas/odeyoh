@@ -7,6 +7,11 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 
 ## [Unreleased]
 
+### Changed
+
+- Semver checks now cover every workspace crate, including the newly published
+  `odeyoh-ibus`, `odeyoh-fcitx` and `odeyoh-portal` packages.
+
 ## [0.3.1] - 2027-01-02
 
 ### Added
