@@ -43,14 +43,21 @@ struct UiState {
     cache_entry: adw::EntryRow,
     toast_overlay: adw::ToastOverlay,
     last_snapshot: Option<StatusSnapshot>,
-    _tray_handle: Option<ksni::blocking::Handle<SettingsTray>>,
+    tray_handle: Option<ksni::blocking::Handle<SettingsTray>>,
+    tray_recording: Option<bool>,
 }
 
 /// Launch the GTK4/libadwaita settings window.
 pub fn run(socket: Option<PathBuf>, config_path: Option<PathBuf>) -> Result<(), String> {
     let app = adw::Application::builder().application_id(APP_ID).build();
+    let window: Rc<RefCell<Option<adw::ApplicationWindow>>> = Rc::new(RefCell::new(None));
     app.connect_activate(move |app| {
-        build_window(app, socket.clone(), config_path.clone());
+        if let Some(existing) = window.borrow().as_ref() {
+            existing.present();
+            return;
+        }
+        let created = build_window(app, socket.clone(), config_path.clone());
+        *window.borrow_mut() = Some(created);
     });
     // Our clap parser already handled `--socket` and `--config`; do not let
     // GTK/GApplication parse the process arguments a second time.
@@ -58,7 +65,11 @@ pub fn run(socket: Option<PathBuf>, config_path: Option<PathBuf>) -> Result<(), 
     Ok(())
 }
 
-fn build_window(app: &adw::Application, socket: Option<PathBuf>, config_path: Option<PathBuf>) {
+fn build_window(
+    app: &adw::Application,
+    socket: Option<PathBuf>,
+    config_path: Option<PathBuf>,
+) -> adw::ApplicationWindow {
     let window = adw::ApplicationWindow::builder()
         .application(app)
         .title("odeyoh")
@@ -334,7 +345,8 @@ fn build_window(app: &adw::Application, socket: Option<PathBuf>, config_path: Op
         cache_entry,
         toast_overlay,
         last_snapshot: None,
-        _tray_handle: tray_handle,
+        tray_handle,
+        tray_recording: None,
     }));
 
     // --- Callbacks -------------------------------------------------------
@@ -376,7 +388,7 @@ fn build_window(app: &adw::Application, socket: Option<PathBuf>, config_path: Op
     }
     {
         let state = Rc::clone(&state);
-        gtk::glib::timeout_add_seconds_local(2, move || {
+        gtk::glib::timeout_add_local(Duration::from_millis(500), move || {
             refresh_all(&state);
             gtk::glib::ControlFlow::Continue
         });
@@ -409,6 +421,7 @@ fn build_window(app: &adw::Application, socket: Option<PathBuf>, config_path: Op
 
     refresh_all(&state);
     window.present();
+    window
 }
 
 fn toggle_command() -> String {
@@ -475,17 +488,27 @@ fn refresh_models(state: &Rc<RefCell<UiState>>) {
 }
 
 fn apply_snapshot(state: &Rc<RefCell<UiState>>, snapshot: StatusSnapshot) {
-    let mut state = state.borrow_mut();
-    let connected = snapshot.connected && state.control.is_some();
-    state.status_icon.set_icon_name(Some(snapshot.icon_name));
-    state.status_row.set_title(&snapshot.title);
-    state.status_row.set_subtitle(&snapshot.detail);
-    state.primary_button.set_label(snapshot.primary_label);
-    state.primary_button.set_sensitive(connected);
-    state
-        .cancel_button
-        .set_sensitive(connected && snapshot.is_recording());
-    state.last_snapshot = Some(snapshot);
+    let recording = snapshot.is_recording();
+    let tray_update = {
+        let mut state = state.borrow_mut();
+        let connected = snapshot.connected && state.control.is_some();
+        state.status_icon.set_icon_name(Some(snapshot.icon_name));
+        state.status_row.set_title(&snapshot.title);
+        state.status_row.set_subtitle(&snapshot.detail);
+        state.primary_button.set_label(snapshot.primary_label);
+        state.primary_button.set_sensitive(connected);
+        state.cancel_button.set_sensitive(connected && recording);
+        state.last_snapshot = Some(snapshot);
+        if state.tray_recording != Some(recording) {
+            state.tray_recording = Some(recording);
+            state.tray_handle.clone()
+        } else {
+            None
+        }
+    };
+    if let Some(handle) = tray_update {
+        handle.update(|tray| tray.set_recording(recording));
+    }
 }
 
 fn send_action(state: &Rc<RefCell<UiState>>, command: Command) {

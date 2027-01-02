@@ -148,7 +148,8 @@ downloaded models and `~/.config/odeyoh/odeyohd.env`.
 the live daemon indicator, Start/Stop/Cancel controls, local model status and
 editable settings, restarts `odeyohd.service` after saving, and registers a
 panel indicator (StatusNotifierItem) so it can be hidden/shown from the panel
-and quit from the panel menu:
+and quit from the panel menu. While `odeyohd` is recording, the panel icon
+switches to a green background and its tooltip says it is listening:
 
 ```sh
 make install SETTINGS=1

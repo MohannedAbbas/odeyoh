@@ -6,6 +6,8 @@ use ksni::blocking::TrayMethods;
 
 const ICON_PNG: &[u8] = include_bytes!("../../contrib/desktop/dev.odeyoh.Settings.png");
 const APP_ICON_NAME: &str = "dev.odeyoh.Settings";
+/// Adwaita-style success green used behind the icon while recording.
+pub(crate) const RECORDING_BACKGROUND_RGB: [u8; 3] = [46, 194, 126];
 
 /// Actions requested from the StatusNotifierItem panel icon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,12 +21,35 @@ pub(crate) enum TrayAction {
 /// StatusNotifierItem state for the panel icon.
 pub(crate) struct SettingsTray {
     actions: Sender<TrayAction>,
-    icons: Vec<ksni::Icon>,
+    idle_icons: Vec<ksni::Icon>,
+    recording_icons: Vec<ksni::Icon>,
+    recording: bool,
 }
 
 impl SettingsTray {
-    pub(crate) fn new(actions: Sender<TrayAction>, icons: Vec<ksni::Icon>) -> Self {
-        Self { actions, icons }
+    pub(crate) fn new(
+        actions: Sender<TrayAction>,
+        idle_icons: Vec<ksni::Icon>,
+        recording_icons: Vec<ksni::Icon>,
+    ) -> Self {
+        Self {
+            actions,
+            idle_icons,
+            recording_icons,
+            recording: false,
+        }
+    }
+
+    pub(crate) fn set_recording(&mut self, recording: bool) {
+        self.recording = recording;
+    }
+
+    fn current_icons(&self) -> &[ksni::Icon] {
+        if self.recording {
+            &self.recording_icons
+        } else {
+            &self.idle_icons
+        }
     }
 }
 
@@ -34,7 +59,11 @@ impl ksni::Tray for SettingsTray {
     }
 
     fn title(&self) -> String {
-        "odeyoh".to_owned()
+        if self.recording {
+            "odeyoh (recording)".to_owned()
+        } else {
+            "odeyoh".to_owned()
+        }
     }
 
     fn icon_name(&self) -> String {
@@ -42,15 +71,19 @@ impl ksni::Tray for SettingsTray {
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-        self.icons.clone()
+        self.current_icons().to_vec()
     }
 
     fn tool_tip(&self) -> ksni::ToolTip {
         ksni::ToolTip {
             icon_name: APP_ICON_NAME.to_owned(),
-            icon_pixmap: self.icons.clone(),
-            title: "odeyoh".to_owned(),
-            description: "Local dictation settings and status".to_owned(),
+            icon_pixmap: self.current_icons().to_vec(),
+            title: self.title(),
+            description: if self.recording {
+                "Recording — listening for dictation".to_owned()
+            } else {
+                "Local dictation settings and status".to_owned()
+            },
         }
     }
 
@@ -98,12 +131,14 @@ impl ksni::Tray for SettingsTray {
 pub(crate) fn spawn_tray(
     actions: Sender<TrayAction>,
 ) -> Result<ksni::blocking::Handle<SettingsTray>, String> {
-    SettingsTray::new(actions, tray_icon_pixmaps())
+    let idle_icons = tray_icon_pixmaps(None);
+    let recording_icons = tray_icon_pixmaps(Some(RECORDING_BACKGROUND_RGB));
+    SettingsTray::new(actions, idle_icons, recording_icons)
         .spawn()
         .map_err(|error| error.to_string())
 }
 
-fn tray_icon_pixmaps() -> Vec<ksni::Icon> {
+fn tray_icon_pixmaps(background: Option<[u8; 3]>) -> Vec<ksni::Icon> {
     let mut icons = Vec::new();
     let loader = gtk::gdk_pixbuf::PixbufLoader::new();
     if loader.write(ICON_PNG).is_err() || loader.close().is_err() {
@@ -124,10 +159,42 @@ fn tray_icon_pixmaps() -> Vec<ksni::Icon> {
             scaled.n_channels(),
             bytes.as_ref(),
         ) {
-            icons.push(icon);
+            icons.push(match background {
+                Some(background) => recording_icon(&icon, background),
+                None => icon,
+            });
         }
     }
     icons
+}
+
+/// Composite an ARGB32 icon over an opaque background color.
+pub(crate) fn recording_icon(icon: &ksni::Icon, background: [u8; 3]) -> ksni::Icon {
+    if icon.data.len() % 4 != 0 {
+        return icon.clone();
+    }
+    let mut data = Vec::with_capacity(icon.data.len());
+    let blend = |channel: u8, background: u8, alpha: u32| -> u8 {
+        ((u32::from(channel) * alpha + u32::from(background) * (255 - alpha) + 127) / 255) as u8
+    };
+    for pixel in icon.data.chunks_exact(4) {
+        let alpha = u32::from(pixel[0]);
+        match alpha {
+            0 => data.extend_from_slice(&[255, background[0], background[1], background[2]]),
+            255 => data.extend_from_slice(pixel),
+            _ => data.extend_from_slice(&[
+                255,
+                blend(pixel[1], background[0], alpha),
+                blend(pixel[2], background[1], alpha),
+                blend(pixel[3], background[2], alpha),
+            ]),
+        }
+    }
+    ksni::Icon {
+        width: icon.width,
+        height: icon.height,
+        data,
+    }
 }
 
 /// Convert row-strided RGBA/RGB pixels to the ARGB32 format ksni expects.
@@ -180,7 +247,93 @@ mod tests {
 
     fn tray() -> (SettingsTray, Receiver<TrayAction>) {
         let (tx, rx) = channel();
-        (SettingsTray::new(tx, Vec::new()), rx)
+        (SettingsTray::new(tx, Vec::new(), Vec::new()), rx)
+    }
+
+    fn tiny_icon(data: Vec<u8>) -> ksni::Icon {
+        ksni::Icon {
+            width: 1,
+            height: 1,
+            data,
+        }
+    }
+
+    fn assert_icons_eq(actual: &[ksni::Icon], expected: &[ksni::Icon]) {
+        assert_eq!(actual.len(), expected.len());
+        for (actual, expected) in actual.iter().zip(expected) {
+            assert_eq!(actual.width, expected.width);
+            assert_eq!(actual.height, expected.height);
+            assert_eq!(actual.data, expected.data);
+        }
+    }
+
+    #[test]
+    fn set_recording_switches_icon_pixmap_title_and_tooltip() {
+        let (tx, _rx) = channel();
+        let idle = vec![tiny_icon(vec![255, 1, 2, 3])];
+        let recording = vec![tiny_icon(vec![255, 46, 194, 126])];
+        let mut tray = SettingsTray::new(tx, idle.clone(), recording.clone());
+
+        assert_icons_eq(&tray.icon_pixmap(), &idle);
+        assert_eq!(tray.title(), "odeyoh");
+        assert!(tray.tool_tip().description.contains("dictation"));
+
+        tray.set_recording(true);
+        assert_icons_eq(&tray.icon_pixmap(), &recording);
+        assert_eq!(tray.title(), "odeyoh (recording)");
+        let tooltip = tray.tool_tip();
+        assert!(
+            tooltip
+                .description
+                .to_ascii_lowercase()
+                .contains("listening"),
+            "{}",
+            tooltip.description
+        );
+        assert_icons_eq(&tooltip.icon_pixmap, &recording);
+
+        tray.set_recording(false);
+        assert_icons_eq(&tray.icon_pixmap(), &idle);
+        assert_eq!(tray.title(), "odeyoh");
+        assert_icons_eq(&tray.tool_tip().icon_pixmap, &idle);
+    }
+
+    #[test]
+    fn recording_icon_composites_alpha_over_the_background() {
+        let source = ksni::Icon {
+            width: 3,
+            height: 1,
+            data: vec![
+                0, 0, 0, 0, // transparent
+                255, 10, 20, 30, // opaque
+                128, 255, 0, 0, // half-transparent red
+            ],
+        };
+        let result = recording_icon(&source, RECORDING_BACKGROUND_RGB);
+        assert_eq!(result.width, 3);
+        assert_eq!(result.height, 1);
+        assert_eq!(
+            result.data,
+            vec![
+                255, 46, 194, 126, // background through transparent pixel
+                255, 10, 20, 30, // opaque pixel unchanged
+                255, 151, 97, 63, // blended red over green
+            ]
+        );
+    }
+
+    #[test]
+    fn tray_icon_pixmaps_include_a_green_backed_recording_variant() {
+        let idle = tray_icon_pixmaps(None);
+        let recording = tray_icon_pixmaps(Some(RECORDING_BACKGROUND_RGB));
+        assert_eq!(idle.len(), 2);
+        assert_eq!(recording.len(), 2);
+        assert_eq!(idle[0].width, 64);
+        assert_eq!(idle[1].width, 32);
+        assert_ne!(idle[0].data, recording[0].data);
+        // The source icon has transparent corners, so the recording variant
+        // shows the opaque green background there.
+        assert_eq!(&recording[0].data[..4], &[255, 46, 194, 126]);
     }
 
     #[test]
