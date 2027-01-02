@@ -19,7 +19,7 @@ jobs:
           ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Install system dependencies
-        run: sudo apt-get update && sudo apt-get install -y pkg-config libssl-dev libasound2-dev libwayland-dev cmake build-essential libclang-dev
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libssl-dev libasound2-dev libwayland-dev cmake build-essential libclang-dev libgtk-4-dev libadwaita-1-dev
 
       - name: Locate libclang for whisper-rs bindgen
         run: |
@@ -63,7 +63,7 @@ jobs:
 
       - name: Verify crate packaging manifests
         run: |
-          for crate in odeyoh-core odeyoh-models odeyoh-audio odeyoh-eval odeyoh-text odeyoh-asr odeyoh-input odeyoh-ibus odeyoh-fcitx odeyoh-portal odeyohd odeyoh-cli; do
+          for crate in odeyoh-core odeyoh-models odeyoh-audio odeyoh-eval odeyoh-text odeyoh-asr odeyoh-input odeyoh-ibus odeyoh-fcitx odeyoh-portal odeyohd odeyoh-settings odeyoh-cli; do
             echo "::group::cargo package --list -p ${crate}"
             cargo package --list --locked -p "${crate}" > /dev/null
             echo "::endgroup::"
@@ -71,6 +71,9 @@ jobs:
 
       - name: Test publish-script retry behavior
         run: ./scripts/tests/publish-crates-rate-limit.sh
+
+      - name: Test install-script environment handling
+        run: ./scripts/tests/install-local-env.sh
 
   coverage:
     name: Coverage
@@ -81,7 +84,7 @@ jobs:
           ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Install system dependencies
-        run: sudo apt-get update && sudo apt-get install -y pkg-config libssl-dev libasound2-dev libwayland-dev cmake build-essential libclang-dev
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libssl-dev libasound2-dev libwayland-dev cmake build-essential libclang-dev libgtk-4-dev libadwaita-1-dev
 
       - name: Locate libclang for whisper-rs bindgen
         run: |
@@ -114,7 +117,7 @@ jobs:
           ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Install system dependencies
-        run: sudo apt-get update && sudo apt-get install -y pkg-config libssl-dev libasound2-dev libwayland-dev cmake build-essential libclang-dev
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libssl-dev libasound2-dev libwayland-dev cmake build-essential libclang-dev libgtk-4-dev libadwaita-1-dev
 
       - name: Locate libclang for whisper-rs bindgen
         run: |
@@ -126,6 +129,9 @@ jobs:
         uses: obi1kenobi/cargo-semver-checks-action@v2
         with:
           version: '0.52.0'
+          # odeyoh-settings has no crates.io release yet; remove this exclude
+          # after its first publish.
+          exclude: odeyoh-settings
 
   audit:
     name: Security audit

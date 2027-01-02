@@ -21,6 +21,7 @@ CRATES=(
   odeyoh-fcitx
   odeyoh-portal
   odeyohd
+  odeyoh-settings
   odeyoh-cli
 )
 

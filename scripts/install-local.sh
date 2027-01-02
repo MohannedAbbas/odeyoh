@@ -14,9 +14,10 @@ Build, install and start odeyohd as a systemd user service.
 
 Options:
   --prefix DIR        Install binaries under DIR/bin (default: ~/.local)
-  --lang en|es        Daemon language (default: en)
-  --model-cache DIR   Persist DIR in ~/.config/odeyoh/odeyohd.env
+  --lang en|es        Write ODEYOH_LANG to the env file (default: daemon default en)
+  --model-cache DIR   Persist ODEYOH_MODEL_CACHE in ~/.config/odeyoh/odeyohd.env
   --whisper           Build/install the optional Whisper engine feature
+  --settings          Build/install the optional GTK4/libadwaita settings app
   --skip-model        Do not download Parakeet if it is missing
   --skip-build        Use existing target/release binaries
   --unit-dir DIR      systemd user unit directory (default: ~/.config/systemd/user)
@@ -28,9 +29,10 @@ EOF
 }
 
 prefix="${HOME}/.local"
-lang="en"
+lang=""
 model_cache_arg=""
 whisper=0
+settings=0
 skip_model=0
 skip_build=0
 no_start=0
@@ -54,6 +56,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --whisper)
       whisper=1
+      shift
+      ;;
+    --settings)
+      settings=1
       shift
       ;;
     --skip-model)
@@ -93,12 +99,40 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "${lang}" in
-  en|es) ;;
+  ""|en|es) ;;
   *)
     echo "error: --lang must be en or es" >&2
     exit 2
     ;;
 esac
+
+set_env_value() {
+  local file="$1" key="$2" value="$3"
+  mkdir -p "$(dirname "${file}")"
+  local tmp
+  tmp="$(mktemp "${file}.XXXXXX")"
+  if [[ -f "${file}" ]]; then
+    awk -v key="${key}" -v value="${value}" '
+      BEGIN { found = 0 }
+      index($0, key "=") == 1 {
+        if (!found) { print key "=" value; found = 1 }
+        next
+      }
+      { print }
+      END { if (!found) print key "=" value }
+    ' "${file}" > "${tmp}"
+  else
+    printf '%s=%s\n' "${key}" "${value}" > "${tmp}"
+  fi
+  mv "${tmp}" "${file}"
+  chmod 0600 "${file}"
+}
+
+env_file_value() {
+  local file="$1" key="$2"
+  [[ -f "${file}" ]] || return 0
+  sed -n "s/^${key}=//p" "${file}" | tail -n 1 | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"
+}
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 bin_dir="${prefix}/bin"
@@ -111,8 +145,8 @@ if (( uninstall )); then
     systemctl --user disable --now odeyohd.service >/dev/null 2>&1 || true
     systemctl --user daemon-reload >/dev/null 2>&1 || true
   fi
-  rm -f "${unit_path}" "${bin_dir}/odeyohd" "${bin_dir}/odeyoh"
-  echo "Removed ${bin_dir}/odeyohd, ${bin_dir}/odeyoh and ${unit_path} (models and ${env_path} kept)."
+  rm -f "${unit_path}" "${bin_dir}/odeyohd" "${bin_dir}/odeyoh" "${bin_dir}/odeyoh-settings"
+  echo "Removed ${bin_dir}/odeyohd, ${bin_dir}/odeyoh, ${bin_dir}/odeyoh-settings and ${unit_path} (models and ${env_path} kept)."
   exit 0
 fi
 
@@ -141,6 +175,16 @@ if (( whisper && ! skip_build )); then
   echo "Using libclang from ${LIBCLANG_PATH}"
 fi
 
+if (( settings && ! skip_build )); then
+  if ! command -v pkg-config >/dev/null 2>&1 || ! pkg-config --exists gtk4 libadwaita-1; then
+    echo "error: building --settings needs GTK4 and libadwaita development files." >&2
+    echo "  Debian/Ubuntu/Pop!_OS: sudo apt install libgtk-4-dev libadwaita-1-dev" >&2
+    echo "  Fedora: sudo dnf install gtk4-devel libadwaita-devel" >&2
+    echo "  Arch: sudo pacman -S gtk4 libadwaita" >&2
+    exit 1
+  fi
+fi
+
 if (( ! skip_build )); then
   command -v cargo >/dev/null || {
     echo "error: cargo not found in PATH" >&2
@@ -155,6 +199,9 @@ if (( ! skip_build )); then
     else
       cargo build --release --locked -p odeyohd -p odeyoh-cli
     fi
+    if (( settings )); then
+      cargo build --release --locked -p odeyoh-settings
+    fi
   )
 fi
 
@@ -163,15 +210,24 @@ if [[ ! -x "${src_bin}/odeyohd" || ! -x "${src_bin}/odeyoh" ]]; then
   echo "error: release binaries missing in ${src_bin}; run without --skip-build" >&2
   exit 1
 fi
+if (( settings )) && [[ ! -x "${src_bin}/odeyoh-settings" ]]; then
+  echo "error: ${src_bin}/odeyoh-settings is missing; run without --skip-build or drop --settings" >&2
+  exit 1
+fi
 
 mkdir -p "${bin_dir}" "${unit_dir}" "${config_dir}"
 install -m 0755 "${src_bin}/odeyohd" "${bin_dir}/odeyohd"
 install -m 0755 "${src_bin}/odeyoh" "${bin_dir}/odeyoh"
+if (( settings )); then
+  install -m 0755 "${src_bin}/odeyoh-settings" "${bin_dir}/odeyoh-settings"
+fi
 
+if [[ -n "${lang}" ]]; then
+  set_env_value "${env_path}" ODEYOH_LANG "${lang}"
+fi
 if [[ -n "${model_cache_arg}" ]]; then
   model_cache_arg="$(realpath -m -- "${model_cache_arg}")"
-  printf 'ODEYOH_MODEL_CACHE=%s\n' "${model_cache_arg}" > "${env_path}"
-  chmod 0600 "${env_path}"
+  set_env_value "${env_path}" ODEYOH_MODEL_CACHE "${model_cache_arg}"
   echo "Wrote ${env_path} (ODEYOH_MODEL_CACHE=${model_cache_arg})"
 fi
 
@@ -179,8 +235,8 @@ fi
 model_cache=""
 if [[ -n "${model_cache_arg}" ]]; then
   model_cache="${model_cache_arg}"
-elif [[ -f "${env_path}" ]]; then
-  model_cache="$(sed -n 's/^ODEYOH_MODEL_CACHE=//p' "${env_path}" | tail -n 1 | tr -d '"')"
+else
+  model_cache="$(env_file_value "${env_path}" ODEYOH_MODEL_CACHE)"
 fi
 if [[ -z "${model_cache}" ]]; then
   model_cache="${XDG_CACHE_HOME:-${HOME}/.cache}/odeyoh/models"
@@ -204,7 +260,7 @@ if [[ ! -f "${template}" ]]; then
   echo "error: missing systemd unit template at ${template}" >&2
   exit 1
 fi
-sed "s|^ExecStart=.*|ExecStart=${bin_dir}/odeyohd --lang ${lang}|" "${template}" > "${unit_path}"
+sed "s|^ExecStart=.*|ExecStart=${bin_dir}/odeyohd|" "${template}" > "${unit_path}"
 if [[ "${config_dir}" != "${XDG_CONFIG_HOME:-${HOME}/.config}/odeyoh" ]]; then
   sed -i "s|^EnvironmentFile=.*|EnvironmentFile=-${env_path}|" "${unit_path}"
 fi

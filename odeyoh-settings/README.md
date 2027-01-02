@@ -1,0 +1,88 @@
+# odeyoh-settings
+
+Optional GTK4/libadwaita reference settings and indicator app for `odeyoh`.
+
+It is a small desktop surface over the same `odeyohd` control socket used by
+the `odeyoh` CLI:
+
+- live daemon indicator (Ready / Recording / Dictation error / not running);
+- Start/Stop, Cancel and Refresh controls;
+- Parakeet and Whisper model status and cache directory;
+- edit `odeyohd` settings in `$XDG_CONFIG_HOME/odeyoh/odeyohd.env` and restart
+  `odeyohd.service`;
+- copy the desktop-shortcut command (`odeyoh toggle`).
+
+The GUI is not required for dictation; the CLI, daemon, IBus/Fcitx5 engines
+and portal fallback work on their own.
+
+## Build and run
+
+Building needs GTK4 and libadwaita development files:
+
+```sh
+# Debian/Ubuntu/Pop!_OS
+sudo apt install libgtk-4-dev libadwaita-1-dev
+# Fedora
+sudo dnf install gtk4-devel libadwaita-devel
+# Arch
+sudo pacman -S gtk4 libadwaita
+
+cargo run -p odeyoh-settings
+```
+
+If `odeyohd` runs with a non-default socket or you want to edit another env
+file, pass `--socket` / `--config`:
+
+```sh
+cargo run -p odeyoh-settings -- \
+  --socket /tmp/odeyohd.sock \
+  --config /tmp/odeyohd.env
+```
+
+Install it with the local install script (optional; the default install stays
+CLI/daemon-only):
+
+```sh
+make install SETTINGS=1
+make install SETTINGS=1 SKIP_MODEL=1
+```
+
+`scripts/install-local.sh --settings` builds and installs
+`~/.local/bin/odeyoh-settings`; `make uninstall` removes it. The script
+preflights `pkg-config --exists gtk4 libadwaita-1` and prints distro hints if
+the development packages are missing.
+
+## Settings written to `odeyohd.env`
+
+The app writes the same systemd `EnvironmentFile` read by
+`odeyohd.service`. Known keys:
+
+| Key | Values |
+|---|---|
+| `ODEYOH_LANG` | `en`, `es` |
+| `ODEYOH_ENGINE` | `auto`, `parakeet`, `whisper` |
+| `ODEYOH_SINK` | `wayland`, `ibus`, `fcitx`, `portal`, `stdout` |
+| `ODEYOH_SPOKEN_PUNCTUATION` | `true`, `false` |
+| `ODEYOH_MODEL` | optional Parakeet directory or Whisper GGML file |
+| `ODEYOH_DEVICE` | optional input device id from `odeyoh devices` |
+| `ODEYOH_MODEL_CACHE` | optional model cache directory |
+
+Comments and unknown keys in the file are preserved. `Save & restart odeyohd`
+runs `systemctl --user restart odeyohd.service`; if the restart fails the file
+is still saved and the UI shows the error toast.
+
+## Tests
+
+The GTK widget code is a thin boundary layer; behavior lives in testable
+modules:
+
+```sh
+cargo test -p odeyoh-settings --lib
+cargo clippy -p odeyoh-settings --all-targets --all-features -- -D warnings
+```
+
+Unit tests cover env-file parsing/rendering (including quoting, comments,
+unknown keys, duplicate keys and invalid values), settings application with a
+fake service controller, daemon response/error mapping, socket client round
+trip and model status summaries. A live GUI check against a running `odeyohd`
+is a manual check (see `PLAN.md`).

@@ -7,6 +7,28 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 
 ## [Unreleased]
 
+### Added
+
+- New `odeyoh-settings` crate: optional GTK4/libadwaita reference settings and
+  indicator app (`odeyoh-settings` binary). Shows daemon Ready/Recording/error
+  status over the existing control socket, Start/Stop/Cancel/Refresh controls,
+  Parakeet/Whisper model cache status, a copyable hotkey command, and editable
+  `odeyohd.env` settings (language, engine, sink, spoken punctuation, model,
+  device, model cache) with `Save & restart odeyohd`. GTK UI code is a thin
+  boundary; config/daemon/model logic is unit-tested.
+- `odeyohd` now reads settings from environment variables (`ODEYOH_LANG`,
+  `ODEYOH_ENGINE`, `ODEYOH_SINK`, `ODEYOH_SPOKEN_PUNCTUATION`,
+  `ODEYOH_MODEL`, `ODEYOH_DEVICE`, `ODEYOH_SOCKET`) with CLI flags taking
+  precedence. `scripts/install-local.sh` writes `--lang`/`--model-cache` into
+  `odeyohd.env` while preserving other keys/comments, the systemd unit no
+  longer hardcodes `--lang en`, and `--settings`/`make install SETTINGS=1`
+  optionally builds/installs the settings app. Added shell regression test
+  `scripts/tests/install-local-env.sh`.
+- Publish order/CI/CD/package-manifest lists now include the 13th crate
+  `odeyoh-settings`; CI/CD install GTK4/libadwaita development packages for
+  `--all-features` builds; coverage excludes the GTK UI boundary; semver
+  excludes the unpublished `odeyoh-settings` until its first release.
+
 ### Changed
 
 - Semver checks now cover every workspace crate, including the newly published

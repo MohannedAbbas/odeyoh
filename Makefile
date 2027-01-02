@@ -1,14 +1,17 @@
 SHELL := /bin/bash
 
 PREFIX ?= $(HOME)/.local
-ODEYOH_LANG ?= en
+ODEYOH_LANG ?=
 MODEL_CACHE ?=
 WHISPER ?= 0
+SETTINGS ?= 0
 SKIP_MODEL ?= 0
 
-INSTALL_FLAGS := --prefix "$(PREFIX)" --lang "$(ODEYOH_LANG)" \
+INSTALL_FLAGS := --prefix "$(PREFIX)" \
+	$(if $(ODEYOH_LANG),--lang "$(ODEYOH_LANG)",) \
 	$(if $(MODEL_CACHE),--model-cache "$(MODEL_CACHE)",) \
 	$(if $(filter 1,$(WHISPER)),--whisper,) \
+	$(if $(filter 1,$(SETTINGS)),--settings,) \
 	$(if $(filter 1,$(SKIP_MODEL)),--skip-model,)
 
 .PHONY: install uninstall status logs coverage

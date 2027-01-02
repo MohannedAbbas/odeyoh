@@ -51,7 +51,16 @@ will change as external consumers appear.
   dialog; the session is reused until it fails or the sink is dropped.
 - **Resident daemon `odeyohd`** with a JSON-over-Unix-socket control protocol:
   `odeyoh toggle/start/stop/cancel/status/shutdown`, so a COSMIC shortcut can
-  call `odeyoh toggle`. See [docs/DAEMON.md](docs/DAEMON.md).
+  call `odeyoh toggle`. `odeyohd` reads its settings from environment variables
+  such as `ODEYOH_LANG`, `ODEYOH_ENGINE`, `ODEYOH_SINK` and
+  `ODEYOH_SPOKEN_PUNCTUATION` (CLI flags still override them). See
+  [docs/DAEMON.md](docs/DAEMON.md).
+- **Reference settings app `odeyoh-settings`** (optional GTK4/libadwaita):
+  live daemon status indicator, Start/Stop/Cancel controls, model cache
+  status, editable `odeyohd.env` settings with `Save & restart odeyohd`, and
+  copyable hotkey command. Build it with `make install SETTINGS=1` (needs
+  GTK4/libadwaita development packages) or `cargo run -p odeyoh-settings`; see
+  [odeyoh-settings/README.md](odeyoh-settings/README.md).
 - Stdout/file-style sinks (`odeyoh-input`).
 - A CLI over all of the above: `odeyoh transcribe`, `odeyoh report`,
   `odeyoh listen`, `odeyoh deliver`, `odeyoh devices`, `odeyoh models`, and the
@@ -61,7 +70,8 @@ The daemon also ships a systemd user unit (`contrib/systemd/odeyohd.service`)
 and guards focus changes for IME-aware Wayland inputs. Not yet:
 IBus/Fcitx5/portal focus guards and preedit streaming, real GNOME/KDE desktop
 field validation, portal session persistence, focus locking between two
-non-IME terminals, GTK settings app, true streaming pre-edit. A live-microphone check passed on 2026-12-31 (48 kHz
+non-IME terminals, tray/status-area indicator integration, true streaming
+pre-edit. A live-microphone check passed on 2026-12-31 (48 kHz
 stereo, English and Spanish with real Parakeet), and the Wayland input-method-v2
 and virtual-keyboard paths were verified live on COSMIC. A T2 nightly workflow
 runs real Parakeet and Whisper model tests.
@@ -83,6 +93,7 @@ Each crate lives in its own top-level subfolder:
 | `odeyoh-fcitx/` | `odeyoh-fcitx` | Fcitx5 addon socket server/delivery; addon source in `contrib/fcitx5/`. |
 | `odeyoh-portal/` | `odeyoh-portal` | xdg-desktop-portal RemoteDesktop keysym fallback. |
 | `odeyohd/` | `odeyohd` | Resident dictation daemon + Unix control socket. |
+| `odeyoh-settings/` | `odeyoh-settings` | Optional GTK4/libadwaita reference settings/indicator app. |
 | `odeyoh-cli/` | `odeyoh-cli` | The `odeyoh` binary, including daemon control commands. |
 | `fixtures/` | — | WAV fixtures and `manifest.toml`. |
 
@@ -270,6 +281,12 @@ Building the optional Whisper engine (`make install WHISPER=1`) also needs
 cmake build-essential` on Debian/Ubuntu/Pop!_OS), or set `LIBCLANG_PATH` to a
 directory containing `libclang.so*`.
 
+The optional settings app (`make install SETTINGS=1`) needs GTK4 and
+libadwaita development packages (`sudo apt install libgtk-4-dev
+libadwaita-1-dev` on Debian/Ubuntu/Pop!_OS) or run it from source with
+`cargo run -p odeyoh-settings`. See
+[odeyoh-settings/README.md](odeyoh-settings/README.md).
+
 Then bind `~/.local/bin/odeyoh toggle` to a COSMIC shortcut (e.g. `Super+Alt+D`).
 
 For foreground development:
@@ -304,6 +321,10 @@ cargo test --workspace --all-features
 cargo test --workspace --doc
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
 ```
+
+Workspace builds with `--all-features` (and `odeyoh-settings` with default
+features) need `libgtk-4-dev` and `libadwaita-1-dev` in addition to the audio,
+Wayland and libclang packages listed in `.github/workflows/ci.yml`.
 
 Model tests are ignored by default:
 

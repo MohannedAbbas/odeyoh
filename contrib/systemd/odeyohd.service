@@ -6,7 +6,7 @@ PartOf=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=%h/.local/bin/odeyohd --lang en
+ExecStart=%h/.local/bin/odeyohd
 # Optional drop-in file with KEY=value lines, e.g. ODEYOH_MODEL_CACHE=/tmp/opencode/models
 EnvironmentFile=-%h/.config/odeyoh/odeyohd.env
 Restart=on-failure

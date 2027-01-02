@@ -3,8 +3,9 @@
 #
 # - pure crates odeyoh-core + odeyoh-text: >= 90% lines
 # - workspace: >= 80% lines, excluding desktop/runtime boundary files that are
-#   exercised by the live Wayland/IBus/Fcitx/portal scripts and the gated
-#   real-model tests instead of the default fast suite.
+#   exercised by the live Wayland/IBus/Fcitx/portal scripts, the gated
+#   real-model tests and the GTK reference app instead of the default fast
+#   suite.
 
 set -euo pipefail
 
@@ -26,7 +27,7 @@ if [[ -z "${LIBCLANG_PATH:-}" ]]; then
   done
 fi
 
-boundary_exclude='odeyoh-input/src/(wayland|virtual_keyboard)\.rs|odeyoh-audio/src/capture\.rs|odeyoh-asr/src/(parakeet|whisper)\.rs'
+boundary_exclude='odeyoh-input/src/(wayland|virtual_keyboard)\.rs|odeyoh-audio/src/capture\.rs|odeyoh-asr/src/(parakeet|whisper)\.rs|odeyoh-settings/src/(ui|main)\.rs'
 
 echo "== Pure crates (odeyoh-core, odeyoh-text): >= 90% lines =="
 cargo llvm-cov --locked -p odeyoh-core -p odeyoh-text --all-features \

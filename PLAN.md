@@ -52,6 +52,7 @@ odeyoh/
   odeyoh-fcitx/              # Fcitx5 addon socket server/delivery (addon in contrib/fcitx5)
   odeyoh-portal/             # xdg-desktop-portal RemoteDesktop keysym fallback
   odeyohd/                   # resident daemon + Unix control socket
+  odeyoh-settings/           # optional GTK4/libadwaita settings/indicator app
   odeyoh-cli/                # `odeyoh` binary + daemon control client
   .github/workflows/ci.yml   # T0/T1 checks
 ```
@@ -109,8 +110,8 @@ Later crates (`odeyohd`, `odeyoh-ibus`, `odeyoh-fcitx`, `odeyoh-settings`) follo
 - [x] Version bump to 0.3.0 merged; fixed `Security audit` job permission (`checks: write`) so the action can publish its check run on `main` pushes. The earlier manual `v0.3.0` GitHub Release/tag failed verification because Cargo.toml was still 0.2.0 and no crates were published; GitHub's immutable-release rule now rejects reusing `v0.3.0` even after deleting the failed release/tag, so the release is re-cut as `0.3.1` (same content).
 - [x] Version bump to 0.3.1 across `[workspace.package]`, `[workspace.dependencies]`, Cargo.lock, CHANGELOG, README, PUBLISHING, fcitx addon default and PLAN.
 - [x] `v0.3.1` tagged/released (GitHub release 2027-01-02); CD run `53223670948` succeeded and published all 12 crates at `0.3.1`, including the first crates.io releases of `odeyoh-ibus`, `odeyoh-fcitx` and `odeyoh-portal`. Removed the three semver excludes now that they have a published baseline.
-- [ ] Next: reference app (settings/indicator UI on top of `odeyohd`), docs.rs metadata/publish dry-run.
-- [ ] Docs.rs/publish dry-run, T2 nightly workflow polish.
+- [x] Reference settings/indicator app (`odeyoh-settings`): optional GTK4/libadwaita window on top of the `odeyohd` control socket with live status indicator, Start/Stop/Cancel controls, model cache status, copyable hotkey command and editable `odeyohd.env` settings with service restart. Supporting daemon/install work: `odeyohd` honors `ODEYOH_LANG`/`ODEYOH_ENGINE`/`ODEYOH_SINK`/`ODEYOH_SPOKEN_PUNCTUATION`/`ODEYOH_MODEL`/`ODEYOH_DEVICE`/`ODEYOH_SOCKET` env vars (CLI flags win), the systemd unit runs `odeyohd` without hardcoded flags, and `make install SETTINGS=1` installs the app. Unit tests cover config env-file parse/render/apply, daemon status mapping, socket round-trip, model summaries and daemon env resolution; shell test covers install env-file preservation; GTK UI boundary excluded from coverage. New crate `odeyoh-settings` added to publish order/CI/CD and temporarily excluded from semver until its first release.
+- [ ] Next: docs.rs metadata/publish dry-run, T2 nightly workflow polish; manual GUI check against a running `odeyohd` on COSMIC (screenshot/UX sign-off pending).
 
 ---
 
@@ -315,6 +316,7 @@ Each crate must be publishable and useful on its own, with its own README, examp
 | `odeyoh-asr` | Engine trait + process-isolated workers. Integrate existing runtimes (`transcribe-rs`/`transcribe.cpp`, `whisper-rs`, `sherpa-rs`); do not write a runtime from scratch. Pin model hashes and licenses. |
 | `odeyoh-text` | Deterministic formatting, protected tokens, vocabulary/hotwords, per-app profiles (terminal vs prose), optional local-only rewrite off by default. |
 | `odeyohd` | Resident daemon, systemd user unit, single instance, model manager, D-Bus and Unix-socket API. |
+| `odeyoh-settings` | Optional GTK4/libadwaita reference settings/indicator app over the Unix control socket; no webview runtime. |
 | `odeyoh-ibus` | Passive IBus engine in pure Rust via `zbus`: `CommitText`, `UpdatePreeditText`, focus/content-type handling; never logs keys; restores the previous engine. |
 | `odeyoh-fcitx` | Small Fcitx5 addon sharing the daemon socket; coexists with the user's current input method. |
 | `odeyoh` CLI | Scriptable control and diagnostics (`doctor` prints a capability matrix). |
@@ -432,7 +434,7 @@ Spikes are allowed when exploring an unknown (for example, whether an engine cra
 | Tier | Trigger | Contents | Budget |
 |---|---|---|---|
 | **T0 local / pre-commit** | Developer | `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, unit tests for touched crates | < 1–2 min |
-| **T1 PR / main** | Every push | `cargo test --workspace --all-features` (fast suite, model tests ignored); doc tests; `cargo doc --no-deps` with warnings denied; feature-gated `cargo check`s; RustSec audit + Trivy; coverage thresholds (`>= 90%` pure crates, `>= 80%` workspace with documented boundary exclusions) and `cargo-semver-checks` against the published baseline. `cargo-deny` remains optional. | < 8 min |
+| **T1 PR / main** | Every push | `cargo test --workspace --all-features` (fast suite, model tests ignored); doc tests; `cargo doc --no-deps` with warnings denied; feature-gated `cargo check`s; RustSec audit + Trivy; coverage thresholds (`>= 90%` pure crates, `>= 80%` workspace with documented boundary exclusions including the GTK settings UI) and `cargo-semver-checks` against the published baseline. `cargo-deny` remains optional. | < 8 min |
 | **T2 nightly** | Schedule | Download pinned Parakeet/Whisper models; run model/E2E tests and WER/latency report; benchmarks; optional aarch64 cross-build. Workflow pending; the ignored model test already reads `fixtures/manifest.toml` and `ODEYOH_MODEL_CACHE`. | < 30 min |
 | **T3 release** | Release PR/tag | `cargo semver-checks`, `cargo publish --dry-run` in dependency order, package contents check, docs.rs build check, benchmark report, changelog, signed tag, manual publish | On demand |
 
