@@ -57,10 +57,12 @@ ODEYOH_WHISPER_MODEL=/path/to/ggml-large-v3-turbo-q5_0.bin \
 ```
 
 CI also runs coverage (`./scripts/coverage.sh`: >= 90% lines for `odeyoh-core` +
-`odeyoh-text`, >= 80% workspace with desktop/runtime boundaries excluded) and
-cargo-semver-checks against the last published crates.io release. `cargo-deny`,
-`cargo-audit`, `cargo-llvm-cov` and `cargo-semver-checks` remain optional local
-tools; run the coverage gate locally with `make coverage`.
+`odeyoh-text`, >= 80% workspace with desktop/runtime boundaries—including the
+GTK settings UI—excluded) and cargo-semver-checks against the last published
+crates.io release. Workspace `--all-features` builds need `libgtk-4-dev` and
+`libadwaita-1-dev`. `cargo-deny`, `cargo-audit`, `cargo-llvm-cov` and
+`cargo-semver-checks` remain optional local tools; run the coverage gate locally
+with `make coverage`.
 
 ## Git and PR workflow
 

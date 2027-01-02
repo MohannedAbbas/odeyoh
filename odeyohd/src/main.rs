@@ -25,20 +25,20 @@ use odeyohd::{
     version,
     about = "Resident dictation daemon for odeyoh"
 )]
-struct Args {
-    /// Control socket path (default: $XDG_RUNTIME_DIR/odeyoh/odeyohd.sock)
+struct Cli {
+    /// Control socket path (or set ODEYOH_SOCKET; default: $XDG_RUNTIME_DIR/odeyoh/odeyohd.sock)
     #[arg(long)]
     socket: Option<PathBuf>,
 
-    /// Recognition language hint: en or es
-    #[arg(long, default_value = "en")]
-    lang: Language,
+    /// Recognition language hint: en or es (or set ODEYOH_LANG; default: en)
+    #[arg(long)]
+    lang: Option<Language>,
 
-    /// ASR engine to use
-    #[arg(long, value_enum, default_value_t = EngineChoice::Auto)]
-    engine: EngineChoice,
+    /// ASR engine to use (or set ODEYOH_ENGINE; default: auto)
+    #[arg(long, value_enum)]
+    engine: Option<EngineChoice>,
 
-    /// Parakeet model directory (or set ODEYOH_MODEL_DIR) / Whisper GGML model file
+    /// Parakeet model directory / Whisper GGML model file (or set ODEYOH_MODEL / ODEYOH_MODEL_DIR)
     #[arg(long)]
     model: Option<PathBuf>,
 
@@ -46,17 +46,124 @@ struct Args {
     #[arg(long)]
     fake_transcript: Option<String>,
 
-    /// Convert spoken punctuation commands such as "comma" or "punto"
+    /// Convert spoken punctuation commands such as "comma" or "punto" (or set ODEYOH_SPOKEN_PUNCTUATION)
     #[arg(long)]
     spoken_punctuation: bool,
 
-    /// Input device id from `odeyoh devices` (default: system default input)
+    /// Input device id from `odeyoh devices` (or set ODEYOH_DEVICE; default: system default input)
     #[arg(long)]
     device: Option<String>,
 
-    /// Where transcripts go (stdout is useful for debugging; wayland/ibus/fcitx/portal insert into the focused app)
-    #[arg(long, value_enum, default_value_t = SinkChoice::Wayland)]
+    /// Where transcripts go (or set ODEYOH_SINK; default: wayland)
+    #[arg(long, value_enum)]
+    sink: Option<SinkChoice>,
+}
+
+#[derive(Debug, Clone)]
+struct Args {
+    socket: Option<PathBuf>,
+    lang: Language,
+    engine: EngineChoice,
+    model: Option<PathBuf>,
+    fake_transcript: Option<String>,
+    spoken_punctuation: bool,
+    device: Option<String>,
     sink: SinkChoice,
+}
+
+fn env_value(lookup: &impl Fn(&str) -> Option<String>, key: &str) -> Option<String> {
+    lookup(key)
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+}
+
+fn parse_env_bool(key: &str, value: &str) -> Result<bool, String> {
+    match value.to_ascii_lowercase().as_str() {
+        "true" | "1" | "yes" | "on" => Ok(true),
+        "false" | "0" | "no" | "off" => Ok(false),
+        _ => Err(format!(
+            "invalid {key} value `{value}`; expected true or false"
+        )),
+    }
+}
+
+fn resolve_args(cli: Cli, lookup: impl Fn(&str) -> Option<String>) -> Result<Args, String> {
+    let socket = cli
+        .socket
+        .or_else(|| env_value(&lookup, "ODEYOH_SOCKET").map(PathBuf::from));
+
+    let lang = match cli.lang {
+        Some(lang) => lang,
+        None => match env_value(&lookup, "ODEYOH_LANG") {
+            Some(value) => Language::parse_code(&value).map_err(|_| {
+                format!("invalid ODEYOH_LANG value `{value}`; expected `en` or `es`")
+            })?,
+            None => Language::English,
+        },
+    };
+
+    let engine = match cli.engine {
+        Some(engine) => engine,
+        None => match env_value(&lookup, "ODEYOH_ENGINE") {
+            Some(value) => match value.to_ascii_lowercase().as_str() {
+                "auto" => EngineChoice::Auto,
+                "parakeet" => EngineChoice::Parakeet,
+                "whisper" => EngineChoice::Whisper,
+                "fake" => EngineChoice::Fake,
+                _ => {
+                    return Err(format!(
+                        "invalid ODEYOH_ENGINE value `{value}`; expected auto, parakeet, whisper or fake"
+                    ));
+                }
+            },
+            None => EngineChoice::Auto,
+        },
+    };
+
+    let model = cli
+        .model
+        .or_else(|| env_value(&lookup, "ODEYOH_MODEL").map(PathBuf::from));
+
+    let spoken_punctuation = if cli.spoken_punctuation {
+        true
+    } else {
+        match env_value(&lookup, "ODEYOH_SPOKEN_PUNCTUATION") {
+            Some(value) => parse_env_bool("ODEYOH_SPOKEN_PUNCTUATION", &value)?,
+            None => false,
+        }
+    };
+
+    let device = cli.device.or_else(|| env_value(&lookup, "ODEYOH_DEVICE"));
+
+    let sink = match cli.sink {
+        Some(sink) => sink,
+        None => match env_value(&lookup, "ODEYOH_SINK") {
+            Some(value) => match value.to_ascii_lowercase().as_str() {
+                "wayland" => SinkChoice::Wayland,
+                "ibus" => SinkChoice::Ibus,
+                "fcitx" | "fcitx5" => SinkChoice::Fcitx,
+                "portal" => SinkChoice::Portal,
+                "stdout" => SinkChoice::Stdout,
+                _ => {
+                    return Err(format!(
+                        "invalid ODEYOH_SINK value `{value}`; expected wayland, ibus, fcitx, portal or stdout"
+                    ));
+                }
+            },
+            None => SinkChoice::Wayland,
+        },
+    };
+
+    Ok(Args {
+        socket,
+        lang,
+        engine,
+        model,
+        fake_transcript: cli.fake_transcript,
+        spoken_punctuation,
+        device,
+        sink,
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -155,7 +262,14 @@ impl AsrEngine for FakeEngine {
 }
 
 fn main() -> ExitCode {
-    let args = Args::parse();
+    let cli = Cli::parse();
+    let args = match resolve_args(cli, |key| env::var(key).ok()) {
+        Ok(args) => args,
+        Err(error) => {
+            eprintln!("error: {error}");
+            return ExitCode::from(1);
+        }
+    };
     match run(args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -303,6 +417,116 @@ mod tests {
             device: None,
             sink: SinkChoice::Stdout,
         }
+    }
+
+    fn parse_cli(argv: &[&str]) -> Cli {
+        Cli::try_parse_from(std::iter::once("odeyohd").chain(argv.iter().copied()))
+            .expect("valid odeyohd CLI arguments")
+    }
+
+    fn env_from(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> + use<> {
+        let map: std::collections::BTreeMap<String, String> = pairs
+            .iter()
+            .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+            .collect();
+        move |key| map.get(key).cloned()
+    }
+
+    #[test]
+    fn defaults_apply_without_cli_or_environment() {
+        let resolved = resolve_args(parse_cli(&[]), |_| None).unwrap();
+        assert_eq!(resolved.socket, None);
+        assert_eq!(resolved.lang, Language::English);
+        assert_eq!(resolved.engine, EngineChoice::Auto);
+        assert_eq!(resolved.model, None);
+        assert_eq!(resolved.fake_transcript, None);
+        assert!(!resolved.spoken_punctuation);
+        assert_eq!(resolved.device, None);
+        assert_eq!(resolved.sink, SinkChoice::Wayland);
+    }
+
+    #[test]
+    fn environment_settings_apply_when_cli_omits_flags() {
+        let env = env_from(&[
+            ("ODEYOH_SOCKET", "/tmp/env.sock"),
+            ("ODEYOH_LANG", "es-MX"),
+            ("ODEYOH_ENGINE", "whisper"),
+            ("ODEYOH_MODEL", "/models/whisper.bin"),
+            ("ODEYOH_SPOKEN_PUNCTUATION", "true"),
+            ("ODEYOH_DEVICE", "alsa_input.usb"),
+            ("ODEYOH_SINK", "fcitx"),
+        ]);
+        let resolved = resolve_args(parse_cli(&[]), env).unwrap();
+        assert_eq!(resolved.socket, Some(PathBuf::from("/tmp/env.sock")));
+        assert_eq!(resolved.lang, Language::Spanish);
+        assert_eq!(resolved.engine, EngineChoice::Whisper);
+        assert_eq!(resolved.model, Some(PathBuf::from("/models/whisper.bin")));
+        assert!(resolved.spoken_punctuation);
+        assert_eq!(resolved.device.as_deref(), Some("alsa_input.usb"));
+        assert_eq!(resolved.sink, SinkChoice::Fcitx);
+    }
+
+    #[test]
+    fn cli_flags_override_environment_settings() {
+        let env = env_from(&[
+            ("ODEYOH_SOCKET", "/tmp/env.sock"),
+            ("ODEYOH_LANG", "es"),
+            ("ODEYOH_ENGINE", "whisper"),
+            ("ODEYOH_MODEL", "/models/env.bin"),
+            ("ODEYOH_SPOKEN_PUNCTUATION", "true"),
+            ("ODEYOH_DEVICE", "env-device"),
+            ("ODEYOH_SINK", "fcitx"),
+        ]);
+        let resolved = resolve_args(
+            parse_cli(&[
+                "--socket",
+                "/tmp/cli.sock",
+                "--lang",
+                "en",
+                "--engine",
+                "fake",
+                "--model",
+                "/models/cli.bin",
+                "--fake-transcript",
+                "hola",
+                "--device",
+                "cli-device",
+                "--sink",
+                "stdout",
+            ]),
+            env,
+        )
+        .unwrap();
+        assert_eq!(resolved.socket, Some(PathBuf::from("/tmp/cli.sock")));
+        assert_eq!(resolved.lang, Language::English);
+        assert_eq!(resolved.engine, EngineChoice::Fake);
+        assert_eq!(resolved.model, Some(PathBuf::from("/models/cli.bin")));
+        assert_eq!(resolved.fake_transcript.as_deref(), Some("hola"));
+        assert!(resolved.spoken_punctuation);
+        assert_eq!(resolved.device.as_deref(), Some("cli-device"));
+        assert_eq!(resolved.sink, SinkChoice::Stdout);
+    }
+
+    #[test]
+    fn invalid_environment_settings_report_the_variable_name() {
+        for (key, value) in [
+            ("ODEYOH_LANG", "fr"),
+            ("ODEYOH_ENGINE", "big"),
+            ("ODEYOH_SINK", "carrier"),
+            ("ODEYOH_SPOKEN_PUNCTUATION", "maybe"),
+        ] {
+            let env = env_from(&[(key, value)]);
+            let error = resolve_args(parse_cli(&[]), env)
+                .expect_err("invalid environment setting must fail");
+            assert!(error.contains(key), "{error}");
+        }
+    }
+
+    #[test]
+    fn false_spoken_punctuation_environment_value_is_honoured() {
+        let env = env_from(&[("ODEYOH_SPOKEN_PUNCTUATION", "false")]);
+        let resolved = resolve_args(parse_cli(&[]), env).unwrap();
+        assert!(!resolved.spoken_punctuation);
     }
 
     #[test]

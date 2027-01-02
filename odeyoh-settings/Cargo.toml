@@ -1,0 +1,28 @@
+[package]
+name = "odeyoh-settings"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "GTK4/libadwaita reference settings and indicator app for odeyoh"
+repository.workspace = true
+
+[[bin]]
+name = "odeyoh-settings"
+path = "src/main.rs"
+
+[features]
+default = ["gui"]
+gui = ["dep:gtk4", "dep:libadwaita"]
+
+[dependencies]
+clap.workspace = true
+gtk4 = { workspace = true, optional = true }
+libadwaita = { workspace = true, optional = true }
+odeyoh-core.workspace = true
+odeyoh-models.workspace = true
+odeyohd.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

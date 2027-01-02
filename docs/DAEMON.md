@@ -111,28 +111,65 @@ This runs `scripts/install-local.sh`, which:
 
 1. builds release `odeyohd` and `odeyoh` (`cargo build --release --locked -p odeyohd -p odeyoh-cli`);
 2. installs them into `~/.local/bin` and the unit into `~/.config/systemd/user/odeyohd.service`;
-3. preserves an existing `~/.config/odeyoh/odeyohd.env`; pass `MODEL_CACHE=/path` to write it;
+3. updates `~/.config/odeyoh/odeyohd.env`, preserving other keys/comments; `--lang` writes
+   `ODEYOH_LANG` and `MODEL_CACHE=/path` writes `ODEYOH_MODEL_CACHE`;
 4. checks the configured cache (env file, else `~/.cache/odeyoh/models`) for Parakeet and downloads it (~478 MB) if missing;
 5. stops a foreground daemon still holding the socket, reloads systemd, enables and restarts the service, and waits for `odeyoh status` to answer;
 6. prints the absolute `odeyoh toggle` path to bind to a desktop shortcut.
+
+The generated unit runs `odeyohd` without hardcoded flags; `odeyohd` reads
+configuration from the environment file and CLI flags still override it.
 
 Useful variations:
 
 ```sh
 make install MODEL_CACHE=/tmp/opencode/models   # persist a custom model cache
-make install ODEYOH_LANG=es                     # daemon language hint
+make install ODEYOH_LANG=es                     # persist ODEYOH_LANG in the env file
+make install SETTINGS=1                         # also build/install odeyoh-settings (GTK4)
 make install WHISPER=1 SKIP_MODEL=1             # build optional Whisper feature, do not download
 # WHISPER=1 needs libclang for whisper-rs bindgen:
 #   Debian/Ubuntu/Pop!_OS: sudo apt install libclang-dev cmake build-essential
 #   or: LIBCLANG_PATH=/path/to/libclang make install WHISPER=1
+# SETTINGS=1 needs GTK4/libadwaita dev files:
+#   Debian/Ubuntu/Pop!_OS: sudo apt install libgtk-4-dev libadwaita-1-dev
 make status                                     # systemctl --user status
 make logs                                       # journalctl --user -u odeyohd.service -f
 make uninstall                                  # stop/disable, remove binaries + unit; keep models + env
 ```
 
 `scripts/install-local.sh --help` lists the underlying flags (`--prefix`, `--unit-dir`,
-`--config-dir`, `--skip-build`, `--no-start`, `--uninstall`). `make uninstall`
-keeps downloaded models and `~/.config/odeyoh/odeyohd.env`.
+`--config-dir`, `--lang`, `--model-cache`, `--whisper`, `--settings`,
+`--skip-build`, `--no-start`, `--uninstall`). `make uninstall` keeps
+downloaded models and `~/.config/odeyoh/odeyohd.env`.
+
+## Settings app and environment variables
+
+`odeyoh-settings` is an optional GTK4/libadwaita reference front-end. It shows
+the live daemon indicator, Start/Stop/Cancel controls, local model status and
+editable settings, and restarts `odeyohd.service` after saving:
+
+```sh
+make install SETTINGS=1
+~/.local/bin/odeyoh-settings
+# or from the checkout:
+cargo run -p odeyoh-settings -- --socket /tmp/odeyohd.sock --config /tmp/odeyohd.env
+```
+
+`odeyohd` accepts these environment variables (CLI flags take precedence):
+
+| Variable | Meaning |
+|---|---|
+| `ODEYOH_LANG` | language hint: `en` or `es` |
+| `ODEYOH_ENGINE` | `auto`, `parakeet`, `whisper` or dev-only `fake` |
+| `ODEYOH_SINK` | `wayland`, `ibus`, `fcitx`, `portal` or `stdout` |
+| `ODEYOH_SPOKEN_PUNCTUATION` | `true`/`false` (also `1`/`0`, `yes`/`no`, `on`/`off`) |
+| `ODEYOH_MODEL` | explicit Parakeet directory or Whisper GGML file |
+| `ODEYOH_DEVICE` | input device id from `odeyoh devices` |
+| `ODEYOH_MODEL_CACHE` | model cache directory |
+| `ODEYOH_SOCKET` | control socket path |
+
+See [odeyoh-settings/README.md](../odeyoh-settings/README.md) for build
+dependencies and details.
 
 ## Run as a systemd user service (manual steps)
 
@@ -157,9 +194,11 @@ journalctl --user -u odeyohd.service -f
 The unit (`contrib/systemd/odeyohd.service`) starts after
 `graphical-session.target`, restarts on failure, reads optional environment
 variables from `~/.config/odeyoh/odeyohd.env`, and runs
-`~/.local/bin/odeyohd --lang en`. If `WAYLAND_DISPLAY` is missing from the user
-manager environment, run `systemctl --user import-environment WAYLAND_DISPLAY`
-(or log out/in). Stop it with `systemctl --user disable --now odeyohd.service`.
+`~/.local/bin/odeyohd` (for example with `ODEYOH_LANG=es` and
+`ODEYOH_MODEL_CACHE=/tmp/opencode/models` in the env file). If
+`WAYLAND_DISPLAY` is missing from the user manager environment, run
+`systemctl --user import-environment WAYLAND_DISPLAY` (or log out/in). Stop it
+with `systemctl --user disable --now odeyohd.service`.
 
 ## Focus guard
 

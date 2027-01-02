@@ -61,7 +61,7 @@ if [[ "$(cat "${tmp}/odeyoh-core.count")" != "2" ]]; then
   exit 1
 fi
 
-for crate in odeyoh-core odeyoh-models odeyoh-audio odeyoh-eval odeyoh-text odeyoh-asr odeyoh-input odeyohd odeyoh-cli; do
+for crate in odeyoh-core odeyoh-models odeyoh-audio odeyoh-eval odeyoh-text odeyoh-asr odeyoh-input odeyoh-ibus odeyoh-fcitx odeyoh-portal odeyohd odeyoh-settings odeyoh-cli; do
   if [[ "$(cat "${tmp}/${crate}.count")" != "1" && "${crate}" != "odeyoh-core" ]]; then
     echo "expected ${crate} to be published exactly once" >&2
     exit 1
