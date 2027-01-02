@@ -150,10 +150,18 @@ editable settings, and restarts `odeyohd.service` after saving:
 
 ```sh
 make install SETTINGS=1
+# then launch "odeyoh Settings" from the application menu, or:
 ~/.local/bin/odeyoh-settings
 # or from the checkout:
 cargo run -p odeyoh-settings -- --socket /tmp/odeyohd.sock --config /tmp/odeyohd.env
 ```
+
+`--settings` installs the desktop entry
+`~/.local/share/applications/dev.odeyoh.Settings.desktop` (template in
+`contrib/desktop/dev.odeyoh.Settings.desktop`) so the app appears in the
+desktop application menu; `make uninstall` removes it. If you installed the
+app before this entry existed, re-run `make install SETTINGS=1` or
+`./scripts/install-local.sh --settings --skip-build`.
 
 `odeyohd` accepts these environment variables (CLI flags take precedence):
 

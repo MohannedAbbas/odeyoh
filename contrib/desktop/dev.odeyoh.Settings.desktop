@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=odeyoh Settings
+GenericName=Dictation Settings
+Comment=Local dictation status and settings
+Exec=odeyoh-settings
+Icon=audio-input-microphone
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=dictation;speech-to-text;transcription;voice;odeyoh;
+StartupNotify=true
+StartupWMClass=dev.odeyoh.Settings

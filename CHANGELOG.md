@@ -34,6 +34,15 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 - Semver checks now cover every workspace crate, including the newly published
   `odeyoh-ibus`, `odeyoh-fcitx` and `odeyoh-portal` packages.
 
+### Fixed
+
+- Install the `odeyoh Settings` desktop entry
+  (`contrib/desktop/dev.odeyoh.Settings.desktop` →
+  `~/.local/share/applications/dev.odeyoh.Settings.desktop`) with
+  `make install SETTINGS=1` / `install-local.sh --settings`, so the settings
+  app appears in the application menu; uninstall removes it too. Updated the
+  install-script regression test.
+
 ## [0.3.1] - 2027-01-02
 
 ### Added
