@@ -7,8 +7,13 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-02
+
 ### Added
 
+- 0.3.0 release: publishes all twelve workspace crates, including the first
+  crates.io releases of `odeyoh-ibus`, `odeyoh-fcitx` and `odeyoh-portal`; adds
+  IBus/Fcitx5/RemoteDesktop delivery backends and the CI coverage/semver gates.
 - New `odeyoh-ibus` crate: pure-Rust `zbus` 5.19.3 IBus backend (IBus private-bus
   address discovery with display preference and percent-decoded sockets;
   `IBusComponent`/`IBusEngineDesc`/`IBusText` GVariant encoding;
@@ -64,7 +69,8 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   classification, portal result/error helpers, and `odeyohd` engine/sink
   selection. Semver job runs `cargo-semver-checks` 0.52.0 against the
   published 0.2.0 crates.io baseline (excluding the three not-yet-published
-  delivery backend crates).
+  delivery backend crates). The RustSec audit job now requests `checks: write`
+  so its check-run publication works on `main` pushes.
 
 ## [0.2.0] - 2027-01-01
 
