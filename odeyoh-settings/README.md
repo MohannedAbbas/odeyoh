@@ -48,9 +48,11 @@ make install SETTINGS=1 SKIP_MODEL=1
 ```
 
 `scripts/install-local.sh --settings` builds and installs
-`~/.local/bin/odeyoh-settings`; `make uninstall` removes it. The script
-preflights `pkg-config --exists gtk4 libadwaita-1` and prints distro hints if
-the development packages are missing.
+`~/.local/bin/odeyoh-settings` and the application-menu entry
+`~/.local/share/applications/dev.odeyoh.Settings.desktop` (launch **odeyoh
+Settings** from the application menu); `make uninstall` removes both. The
+script preflights `pkg-config --exists gtk4 libadwaita-1` and prints distro
+hints if the development packages are missing.
 
 ## Settings written to `odeyohd.env`
 

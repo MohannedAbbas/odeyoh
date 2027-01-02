@@ -59,7 +59,8 @@ will change as external consumers appear.
   live daemon status indicator, Start/Stop/Cancel controls, model cache
   status, editable `odeyohd.env` settings with `Save & restart odeyohd`, and
   copyable hotkey command. Build it with `make install SETTINGS=1` (needs
-  GTK4/libadwaita development packages) or `cargo run -p odeyoh-settings`; see
+  GTK4/libadwaita development packages; also installs an **odeyoh Settings**
+  application-menu entry) or `cargo run -p odeyoh-settings`; see
   [odeyoh-settings/README.md](odeyoh-settings/README.md).
 - Stdout/file-style sinks (`odeyoh-input`).
 - A CLI over all of the above: `odeyoh transcribe`, `odeyoh report`,
@@ -284,7 +285,8 @@ directory containing `libclang.so*`.
 The optional settings app (`make install SETTINGS=1`) needs GTK4 and
 libadwaita development packages (`sudo apt install libgtk-4-dev
 libadwaita-1-dev` on Debian/Ubuntu/Pop!_OS) or run it from source with
-`cargo run -p odeyoh-settings`. See
+`cargo run -p odeyoh-settings`. After installing, launch **odeyoh Settings**
+from the application menu (or run `~/.local/bin/odeyoh-settings`). See
 [odeyoh-settings/README.md](odeyoh-settings/README.md).
 
 Then bind `~/.local/bin/odeyoh toggle` to a COSMIC shortcut (e.g. `Super+Alt+D`).

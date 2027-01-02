@@ -11,9 +11,15 @@ trap 'rm -rf "${tmp}"' EXIT
 
 fake_repo="${tmp}/repo"
 mkdir -p "${fake_repo}/scripts" "${fake_repo}/contrib/systemd" "${fake_repo}/target/release"
+test -f "${repo_root}/contrib/desktop/dev.odeyoh.Settings.desktop" || {
+  echo "missing desktop entry template contrib/desktop/dev.odeyoh.Settings.desktop" >&2
+  exit 1
+}
 cp "${repo_root}/scripts/install-local.sh" "${fake_repo}/scripts/install-local.sh"
 chmod +x "${fake_repo}/scripts/install-local.sh"
 cp "${repo_root}/contrib/systemd/odeyohd.service" "${fake_repo}/contrib/systemd/odeyohd.service"
+mkdir -p "${fake_repo}/contrib/desktop"
+cp "${repo_root}/contrib/desktop/dev.odeyoh.Settings.desktop" "${fake_repo}/contrib/desktop/dev.odeyoh.Settings.desktop"
 : > "${fake_repo}/Cargo.toml"
 for binary in odeyohd odeyoh odeyoh-settings; do
   printf '#!/usr/bin/env bash\nexit 0\n' > "${fake_repo}/target/release/${binary}"
@@ -23,6 +29,7 @@ done
 prefix="${tmp}/prefix"
 unit_dir="${tmp}/systemd-user"
 config_dir="${tmp}/config"
+desktop_dir="${tmp}/applications"
 models="${tmp}/models"
 models2="${tmp}/models-two"
 
@@ -32,6 +39,7 @@ run_install() {
     --prefix "${prefix}" \
     --unit-dir "${unit_dir}" \
     --config-dir "${config_dir}" \
+    --desktop-dir "${desktop_dir}" \
     "$@"
 }
 
@@ -39,10 +47,27 @@ run_install --lang es --model-cache "${models}" --settings
 
 unit_path="${unit_dir}/odeyohd.service"
 env_path="${config_dir}/odeyohd.env"
+desktop_path="${desktop_dir}/dev.odeyoh.Settings.desktop"
 
 [[ -f "${unit_path}" ]] || { echo "missing unit file ${unit_path}" >&2; exit 1; }
 [[ -f "${env_path}" ]] || { echo "missing env file ${env_path}" >&2; exit 1; }
 [[ -x "${prefix}/bin/odeyoh-settings" ]] || { echo "settings binary was not installed" >&2; exit 1; }
+[[ -f "${desktop_path}" ]] || { echo "missing desktop entry ${desktop_path}" >&2; exit 1; }
+grep -q '^Type=Application$' "${desktop_path}" || {
+  echo "desktop entry is not Type=Application" >&2
+  cat "${desktop_path}" >&2
+  exit 1
+}
+grep -q '^Name=odeyoh Settings$' "${desktop_path}" || {
+  echo "desktop entry missing Name" >&2
+  cat "${desktop_path}" >&2
+  exit 1
+}
+grep -q "^Exec=${prefix}/bin/odeyoh-settings$" "${desktop_path}" || {
+  echo "desktop entry Exec does not point at installed binary" >&2
+  cat "${desktop_path}" >&2
+  exit 1
+}
 
 if grep -q -- '--lang' "${unit_path}"; then
   echo "unit must not hardcode --lang; settings come from ODEYOH_LANG" >&2
@@ -83,11 +108,16 @@ grep -q "^ODEYOH_MODEL_CACHE=${models2}$" "${env_path}" || {
   exit 1
 }
 
-# Uninstall removes the settings binary too, but keeps the environment file.
+# Uninstall removes the settings binary and desktop entry, but keeps the env file.
 "${fake_repo}/scripts/install-local.sh" --uninstall --no-start \
-  --prefix "${prefix}" --unit-dir "${unit_dir}" --config-dir "${config_dir}"
+  --prefix "${prefix}" --unit-dir "${unit_dir}" --config-dir "${config_dir}" \
+  --desktop-dir "${desktop_dir}"
 [[ ! -e "${prefix}/bin/odeyoh-settings" ]] || {
   echo "odeyoh-settings should be removed on uninstall" >&2
+  exit 1
+}
+[[ ! -e "${desktop_path}" ]] || {
+  echo "odeyoh settings desktop entry should be removed on uninstall" >&2
   exit 1
 }
 [[ -f "${env_path}" ]] || {
