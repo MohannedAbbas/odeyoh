@@ -472,4 +472,23 @@ mod tests {
         let error = TextSink::deliver(&mut delivery, "hola").unwrap_err();
         assert!(error.to_string().contains("commit failed"));
     }
+
+    #[test]
+    fn bus_errors_are_classified_as_unavailable_or_backend() {
+        let io = std::io::Error::new(std::io::ErrorKind::BrokenPipe, "closed");
+        let unavailable = map_bus_error(
+            "CommitText",
+            zbus::Error::InputOutput(std::sync::Arc::new(io)),
+        );
+        assert!(matches!(unavailable, IbusError::Unavailable(_)));
+        assert!(unavailable.to_string().contains("CommitText"));
+        assert!(unavailable.to_string().contains("IBus connection lost"));
+
+        let backend = map_bus_error("SetGlobalEngine", zbus::Error::Failure("nope".into()));
+        assert!(matches!(backend, IbusError::Backend(_)));
+        assert!(backend.to_string().contains("SetGlobalEngine"));
+
+        assert!(IbusError::unavailable("down").to_string().contains("down"));
+        assert!(IbusError::backend("bad").to_string().contains("bad"));
+    }
 }

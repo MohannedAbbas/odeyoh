@@ -56,9 +56,11 @@ ODEYOH_WHISPER_MODEL=/path/to/ggml-large-v3-turbo-q5_0.bin \
   cargo test -p odeyoh-asr --features whisper --test whisper_models -- --ignored --nocapture
 ```
 
-`cargo-deny`, `cargo-audit`, `cargo-llvm-cov` and `cargo-semver-checks` are
-optional local tools; CI runs the audit job and the fast checks. Add coverage
-and semver gates as the crates approach 0.1 publish.
+CI also runs coverage (`./scripts/coverage.sh`: >= 90% lines for `odeyoh-core` +
+`odeyoh-text`, >= 80% workspace with desktop/runtime boundaries excluded) and
+cargo-semver-checks against the last published crates.io release. `cargo-deny`,
+`cargo-audit`, `cargo-llvm-cov` and `cargo-semver-checks` remain optional local
+tools; run the coverage gate locally with `make coverage`.
 
 ## Git and PR workflow
 

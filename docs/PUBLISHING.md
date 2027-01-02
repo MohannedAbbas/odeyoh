@@ -16,6 +16,10 @@ is no separate manual publish workflow.
 1. **Verify release** — format, strict clippy, `cargo test --workspace
    --all-features`, doctests, docs with `-D warnings`, and
    `cargo package --list --locked` for every crate.
+   CI separately runs coverage gates (`./scripts/coverage.sh`) and
+   `cargo-semver-checks` against the published crates.io baseline. New crates
+   are excluded from the semver job until their first crates.io release; remove
+   them from the `exclude` list in `.github/workflows/ci.yml` after publishing.
 2. **Publish crates to crates.io** — runs in the GitHub environment
    **`crates.io`** and exposes the environment secret **`CRATES_IO_API_TOKEN`**
    to Cargo as `CARGO_REGISTRY_TOKEN`:
