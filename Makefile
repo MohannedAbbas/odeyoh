@@ -11,7 +11,7 @@ INSTALL_FLAGS := --prefix "$(PREFIX)" --lang "$(ODEYOH_LANG)" \
 	$(if $(filter 1,$(WHISPER)),--whisper,) \
 	$(if $(filter 1,$(SKIP_MODEL)),--skip-model,)
 
-.PHONY: install uninstall status logs
+.PHONY: install uninstall status logs coverage
 
 ## Build, install and (re)start odeyohd as a systemd user service.
 install:
@@ -28,3 +28,7 @@ status:
 ## Follow the daemon logs.
 logs:
 	journalctl --user -u odeyohd.service -f
+
+## Run the coverage gates (requires cargo-llvm-cov + llvm-tools-preview).
+coverage:
+	./scripts/coverage.sh

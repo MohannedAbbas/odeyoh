@@ -286,3 +286,78 @@ fn make_whisper_engine(_model: Option<PathBuf>) -> Result<Box<dyn AsrEngine>, St
             .to_owned(),
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use odeyoh_core::{PcmAudio, TranscriptionRequest};
+
+    fn args(engine: EngineChoice, model: Option<PathBuf>, fake_transcript: Option<&str>) -> Args {
+        Args {
+            socket: None,
+            lang: Language::English,
+            engine,
+            model,
+            fake_transcript: fake_transcript.map(str::to_owned),
+            spoken_punctuation: false,
+            device: None,
+            sink: SinkChoice::Stdout,
+        }
+    }
+
+    #[test]
+    fn fake_engine_requires_a_transcript_and_returns_it() {
+        let error = make_engine(&args(EngineChoice::Fake, None, None))
+            .err()
+            .expect("fake engine without transcript must fail");
+        assert!(error.contains("--fake-transcript"), "{error}");
+
+        let mut engine = make_engine(&args(EngineChoice::Fake, None, Some("hola"))).unwrap();
+        let audio = PcmAudio::new(16_000, vec![0.1; 16_000]).unwrap();
+        let request = TranscriptionRequest::new(audio, Language::Spanish);
+        let transcript = engine.transcribe(&request).unwrap();
+        assert_eq!(transcript.text(), "hola");
+        assert_eq!(engine.name(), "fake");
+
+        let empty = TranscriptionRequest::new(
+            PcmAudio::new(16_000, Vec::new()).unwrap(),
+            Language::English,
+        );
+        assert!(engine.transcribe(&empty).is_err());
+    }
+
+    #[test]
+    fn explicit_model_paths_report_load_failures() {
+        let missing_dir = PathBuf::from("/definitely/not/a/parakeet/model");
+        let error = make_engine(&args(EngineChoice::Parakeet, Some(missing_dir), None))
+            .err()
+            .expect("missing parakeet model must fail");
+        assert!(error.contains("Parakeet"), "{error}");
+
+        let error = make_engine(&args(
+            EngineChoice::Auto,
+            Some(PathBuf::from("/definitely/not/a/parakeet/model")),
+            None,
+        ))
+        .err()
+        .expect("missing auto model must fail");
+        assert!(error.contains("Parakeet"), "{error}");
+
+        #[cfg(feature = "whisper")]
+        {
+            let missing_file = PathBuf::from("/definitely/not/a/whisper/model.bin");
+            let error = make_engine(&args(EngineChoice::Whisper, Some(missing_file), None))
+                .err()
+                .expect("missing whisper model must fail");
+            assert!(error.contains("Whisper"), "{error}");
+        }
+    }
+
+    #[test]
+    fn stdout_sink_is_selectable_and_inert_for_focus() {
+        let mut sink = make_sink(SinkChoice::Stdout).unwrap();
+        let focus = sink.focus_token().unwrap();
+        assert!(!focus.is_ime_focused());
+        sink.deliver("hola", &focus).unwrap();
+    }
+}

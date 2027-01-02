@@ -692,4 +692,42 @@ mod tests {
         let error = TextSink::deliver(&mut delivery, "hola").unwrap_err();
         assert!(error.to_string().contains("portal"), "{error}");
     }
+
+    #[test]
+    fn portal_result_values_are_unwrapped_and_classified() {
+        let string = Value::from("hello".to_owned());
+        assert_eq!(value_as_string(&string).as_deref(), Some("hello"));
+        assert_eq!(
+            value_as_string(&Value::Value(Box::new(string))).as_deref(),
+            Some("hello")
+        );
+        let path = OwnedObjectPath::try_from("/org/freedesktop/portal/desktop")
+            .unwrap()
+            .into_inner();
+        assert_eq!(
+            value_as_string(&Value::ObjectPath(path)).as_deref(),
+            Some("/org/freedesktop/portal/desktop")
+        );
+        assert_eq!(value_as_string(&Value::U32(1)), None);
+    }
+
+    #[test]
+    fn dbus_errors_are_classified_and_invalid_session_handles_rejected() {
+        let missing = map_dbus(
+            "CreateSession",
+            zbus::Error::Failure("org.freedesktop.DBus.Error.ServiceUnknown".to_owned()),
+        );
+        assert!(matches!(missing, PortalError::Unavailable(_)));
+
+        let other = map_dbus("Start", zbus::Error::Failure("denied".to_owned()));
+        assert!(matches!(other, PortalError::Dbus(_)));
+
+        let io = std::io::Error::new(std::io::ErrorKind::BrokenPipe, "closed");
+        let gone = map_dbus("Start", zbus::Error::InputOutput(std::sync::Arc::new(io)));
+        assert!(matches!(gone, PortalError::Unavailable(_)));
+
+        let bad =
+            ZbusPortalBus::session_path("not/a/path").expect_err("invalid session path must fail");
+        assert!(matches!(bad, PortalError::Protocol(_)));
+    }
 }

@@ -166,4 +166,54 @@ mod tests {
         let email = EngineState::default().with_content_type((6, 0));
         assert!(!email.is_secure());
     }
+
+    #[test]
+    fn engine_callbacks_update_focus_and_content_type_and_stubs_are_inert() {
+        let state = Arc::new(Mutex::new(EngineState::default()));
+        let engine = EngineObject::new(Arc::clone(&state));
+
+        engine.focus_in();
+        assert!(state.lock().unwrap().is_focused());
+        engine.focus_out();
+        assert!(!state.lock().unwrap().is_focused());
+
+        engine.focus_in_id("/ctx".into(), "client".into());
+        assert!(state.lock().unwrap().is_focused());
+        engine.focus_out_id("/ctx".into());
+        assert!(!state.lock().unwrap().is_focused());
+
+        engine.focus_in();
+        engine.update_content_type(8, 7);
+        let guard = state.lock().unwrap();
+        assert!(guard.is_secure());
+        assert_eq!(guard.content_purpose, 8);
+        assert_eq!(guard.content_hints, 7);
+        drop(guard);
+
+        assert!(engine.focus_id());
+        assert!(!engine.active_surrounding_text());
+        engine.set_content_type((6, 0));
+        assert!(!state.lock().unwrap().is_secure());
+        assert!(!engine.process_key_event(0, 0, 0));
+        engine.set_capabilities(0);
+        engine.set_cursor_location(0, 0, 0, 0);
+        engine.property_activate("x".into(), 0);
+        engine.enable();
+        engine.disable();
+        engine.reset();
+        engine.page_up();
+        engine.page_down();
+        engine.cursor_up();
+        engine.cursor_down();
+        engine.candidate_clicked(0, 0, 0);
+        engine.set_surrounding_text(
+            OwnedValue::try_from(zbus::zvariant::Value::from("text")).unwrap(),
+            0,
+            0,
+        );
+        assert_eq!(
+            FactoryObject.create_engine("odeyoh-stt".into()).as_str(),
+            ENGINE_PATH
+        );
+    }
 }

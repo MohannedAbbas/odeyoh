@@ -56,6 +56,15 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
   signals, keyboard-only device selection, cancelled `Start` retry with a fresh
   session, session reuse across deliveries, and the keysym press/release
   sequence. Real desktop portal permission/field validation remains pending.
+- CI quality gates: added `Coverage` and `Semver checks` jobs.
+  `scripts/coverage.sh` (`make coverage`) enforces >= 90% lines for
+  `odeyoh-core` + `odeyoh-text` and >= 80% workspace lines with documented
+  Wayland/CPAL/model-adapter boundary exclusions (measured 96.9% pure / 82.3%
+  workspace). Added targeted unit tests for IBus engine callbacks/error
+  classification, portal result/error helpers, and `odeyohd` engine/sink
+  selection. Semver job runs `cargo-semver-checks` 0.52.0 against the
+  published 0.2.0 crates.io baseline (excluding the three not-yet-published
+  delivery backend crates).
 
 ## [0.2.0] - 2027-01-01
 
