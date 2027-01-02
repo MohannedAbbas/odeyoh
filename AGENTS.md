@@ -56,14 +56,22 @@ ODEYOH_WHISPER_MODEL=/path/to/ggml-large-v3-turbo-q5_0.bin \
   cargo test -p odeyoh-asr --features whisper --test whisper_models -- --ignored --nocapture
 ```
 
-CI also runs coverage (`./scripts/coverage.sh`: >= 90% lines for `odeyoh-core` +
-`odeyoh-text`, >= 80% workspace with desktop/runtime boundaries—including the
-GTK settings UI—excluded) and cargo-semver-checks against the last published
+CI runs unit and integration tests once under `cargo-llvm-cov` in the
+`Tests + coverage` job (`./scripts/coverage.sh`): it writes
+`target/llvm-cov/coverage.lcov` and `coverage-summary.json`, enforces >= 90%
+lines for `odeyoh-core` + `odeyoh-text` and >= 80% workspace (desktop/runtime
+boundaries—including the GTK settings UI—excluded), and pull requests also
+enforce >= 80% changed-lines coverage with `diff-coverage`. Doc tests remain in
+`T0/T1 fast checks`, and cargo-semver-checks runs against the last published
 crates.io release. CD release verification runs `./scripts/publish-dry-run.sh`
 (`make publish-dry-run`) to package and verify every crate in dependency order.
 Workspace `--all-features` builds need `libgtk-4-dev` and `libadwaita-1-dev`.
-`cargo-deny`, `cargo-audit`, `cargo-llvm-cov` and `cargo-semver-checks` remain
-optional local tools; run the coverage gate locally with `make coverage`.
+`cargo-deny`, `cargo-audit`, `cargo-llvm-cov`, `diff-coverage` and
+`cargo-semver-checks` remain optional local tools; install the coverage tools
+with `cargo install cargo-llvm-cov --locked` and
+`cargo install diff-coverage --locked`, run the coverage gate locally with
+`make coverage`, and run the changed-lines check with
+`diff-coverage target/llvm-cov/coverage.lcov --compare-branch origin/main --fail-under 80`.
 
 ## Git and PR workflow
 
