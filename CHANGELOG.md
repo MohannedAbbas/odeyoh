@@ -9,6 +9,13 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 
 ### Added
 
+- `odeyoh-settings` panel indicator: registers a StatusNotifierItem icon
+  (`ksni` 0.3.9, blocking/async-io, no tokio) with the odeyoh icon, left-click
+  to show the window, and menu actions **Open settings**, **Start / stop
+  dictation**, **Cancel dictation**, **Quit**. A header-bar hide-to-panel
+  button and close-to-panel behavior keep the app running while the indicator
+  is registered; without a StatusNotifierWatcher the app falls back to normal
+  close-to-quit behavior.
 - New `odeyoh-settings` crate: optional GTK4/libadwaita reference settings and
   indicator app (`odeyoh-settings` binary). Shows daemon Ready/Recording/error
   status over the existing control socket, Start/Stop/Cancel/Refresh controls,

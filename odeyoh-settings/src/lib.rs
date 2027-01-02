@@ -13,4 +13,6 @@ pub mod daemon;
 pub mod models;
 
 #[cfg(feature = "gui")]
+mod tray;
+#[cfg(feature = "gui")]
 pub mod ui;

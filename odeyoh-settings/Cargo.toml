@@ -13,11 +13,12 @@ path = "src/main.rs"
 
 [features]
 default = ["gui"]
-gui = ["dep:gtk4", "dep:libadwaita"]
+gui = ["dep:gtk4", "dep:ksni", "dep:libadwaita"]
 
 [dependencies]
 clap.workspace = true
 gtk4 = { workspace = true, optional = true }
+ksni = { workspace = true, optional = true }
 libadwaita = { workspace = true, optional = true }
 odeyoh-core.workspace = true
 odeyoh-models.workspace = true
