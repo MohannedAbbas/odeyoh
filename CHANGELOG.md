@@ -36,12 +36,13 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 
 ### Fixed
 
-- Install the `odeyoh Settings` desktop entry
-  (`contrib/desktop/dev.odeyoh.Settings.desktop` →
-  `~/.local/share/applications/dev.odeyoh.Settings.desktop`) with
+- Install the `odeyoh Settings` desktop entry and its icon
+  (`contrib/desktop/dev.odeyoh.Settings.desktop` +
+  `dev.odeyoh.Settings.png` → `~/.local/share/applications/` and
+  `~/.local/share/icons/hicolor/512x512/apps/`) with
   `make install SETTINGS=1` / `install-local.sh --settings`, so the settings
-  app appears in the application menu; uninstall removes it too. Updated the
-  install-script regression test.
+  app appears with the odeyoh icon in the application menu; uninstall removes
+  both too. Added `--icon-dir` and updated the install-script regression test.
 
 ## [0.3.1] - 2027-01-02
 

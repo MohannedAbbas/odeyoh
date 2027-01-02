@@ -15,11 +15,16 @@ test -f "${repo_root}/contrib/desktop/dev.odeyoh.Settings.desktop" || {
   echo "missing desktop entry template contrib/desktop/dev.odeyoh.Settings.desktop" >&2
   exit 1
 }
+test -f "${repo_root}/contrib/desktop/dev.odeyoh.Settings.png" || {
+  echo "missing app icon template contrib/desktop/dev.odeyoh.Settings.png" >&2
+  exit 1
+}
 cp "${repo_root}/scripts/install-local.sh" "${fake_repo}/scripts/install-local.sh"
 chmod +x "${fake_repo}/scripts/install-local.sh"
 cp "${repo_root}/contrib/systemd/odeyohd.service" "${fake_repo}/contrib/systemd/odeyohd.service"
 mkdir -p "${fake_repo}/contrib/desktop"
 cp "${repo_root}/contrib/desktop/dev.odeyoh.Settings.desktop" "${fake_repo}/contrib/desktop/dev.odeyoh.Settings.desktop"
+cp "${repo_root}/contrib/desktop/dev.odeyoh.Settings.png" "${fake_repo}/contrib/desktop/dev.odeyoh.Settings.png"
 : > "${fake_repo}/Cargo.toml"
 for binary in odeyohd odeyoh odeyoh-settings; do
   printf '#!/usr/bin/env bash\nexit 0\n' > "${fake_repo}/target/release/${binary}"
@@ -30,6 +35,7 @@ prefix="${tmp}/prefix"
 unit_dir="${tmp}/systemd-user"
 config_dir="${tmp}/config"
 desktop_dir="${tmp}/applications"
+icon_dir="${tmp}/icons/hicolor/512x512/apps"
 models="${tmp}/models"
 models2="${tmp}/models-two"
 
@@ -40,6 +46,7 @@ run_install() {
     --unit-dir "${unit_dir}" \
     --config-dir "${config_dir}" \
     --desktop-dir "${desktop_dir}" \
+    --icon-dir "${icon_dir}" \
     "$@"
 }
 
@@ -48,11 +55,17 @@ run_install --lang es --model-cache "${models}" --settings
 unit_path="${unit_dir}/odeyohd.service"
 env_path="${config_dir}/odeyohd.env"
 desktop_path="${desktop_dir}/dev.odeyoh.Settings.desktop"
+icon_path="${icon_dir}/dev.odeyoh.Settings.png"
 
 [[ -f "${unit_path}" ]] || { echo "missing unit file ${unit_path}" >&2; exit 1; }
 [[ -f "${env_path}" ]] || { echo "missing env file ${env_path}" >&2; exit 1; }
 [[ -x "${prefix}/bin/odeyoh-settings" ]] || { echo "settings binary was not installed" >&2; exit 1; }
 [[ -f "${desktop_path}" ]] || { echo "missing desktop entry ${desktop_path}" >&2; exit 1; }
+[[ -f "${icon_path}" ]] || { echo "missing installed icon ${icon_path}" >&2; exit 1; }
+cmp -s "${repo_root}/contrib/desktop/dev.odeyoh.Settings.png" "${icon_path}" || {
+  echo "installed icon does not match contrib template" >&2
+  exit 1
+}
 grep -q '^Type=Application$' "${desktop_path}" || {
   echo "desktop entry is not Type=Application" >&2
   cat "${desktop_path}" >&2
@@ -60,6 +73,11 @@ grep -q '^Type=Application$' "${desktop_path}" || {
 }
 grep -q '^Name=odeyoh Settings$' "${desktop_path}" || {
   echo "desktop entry missing Name" >&2
+  cat "${desktop_path}" >&2
+  exit 1
+}
+grep -q '^Icon=dev.odeyoh.Settings$' "${desktop_path}" || {
+  echo "desktop entry does not reference installed icon" >&2
   cat "${desktop_path}" >&2
   exit 1
 }
@@ -108,16 +126,20 @@ grep -q "^ODEYOH_MODEL_CACHE=${models2}$" "${env_path}" || {
   exit 1
 }
 
-# Uninstall removes the settings binary and desktop entry, but keeps the env file.
+# Uninstall removes the settings binary, desktop entry and icon, but keeps the env file.
 "${fake_repo}/scripts/install-local.sh" --uninstall --no-start \
   --prefix "${prefix}" --unit-dir "${unit_dir}" --config-dir "${config_dir}" \
-  --desktop-dir "${desktop_dir}"
+  --desktop-dir "${desktop_dir}" --icon-dir "${icon_dir}"
 [[ ! -e "${prefix}/bin/odeyoh-settings" ]] || {
   echo "odeyoh-settings should be removed on uninstall" >&2
   exit 1
 }
 [[ ! -e "${desktop_path}" ]] || {
   echo "odeyoh settings desktop entry should be removed on uninstall" >&2
+  exit 1
+}
+[[ ! -e "${icon_path}" ]] || {
+  echo "odeyoh settings icon should be removed on uninstall" >&2
   exit 1
 }
 [[ -f "${env_path}" ]] || {
