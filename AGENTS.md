@@ -35,7 +35,7 @@ Spikes are allowed for unknowns, but they stay timeboxed/outside `main` and any 
 - Public items documented; README/example compiles.
 - `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, T1 suite and docs build pass.
 - Benchmarks updated for hot paths; changelog/ADR updated when relevant.
-- Manual checks (real mic, listening to Spanish output, later desktop UX) recorded and signed off by the human.
+- Manual checks (real mic, listening to Spanish output, later desktop UX) recorded and signed off by the human in [`docs/manual-checks.md`](docs/manual-checks.md).
 
 ## Commands
 
