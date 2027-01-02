@@ -67,7 +67,13 @@ impl ksni::Tray for SettingsTray {
     }
 
     fn icon_name(&self) -> String {
-        APP_ICON_NAME.to_owned()
+        if self.recording {
+            // COSMIC's status-area prefers IconName over IconPixmap. Clear it
+            // while recording so hosts render the green-backed pixmap.
+            String::new()
+        } else {
+            APP_ICON_NAME.to_owned()
+        }
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
@@ -76,7 +82,7 @@ impl ksni::Tray for SettingsTray {
 
     fn tool_tip(&self) -> ksni::ToolTip {
         ksni::ToolTip {
-            icon_name: APP_ICON_NAME.to_owned(),
+            icon_name: self.icon_name(),
             icon_pixmap: self.current_icons().to_vec(),
             title: self.title(),
             description: if self.recording {
@@ -280,6 +286,7 @@ mod tests {
 
         tray.set_recording(true);
         assert_icons_eq(&tray.icon_pixmap(), &recording);
+        assert_eq!(tray.icon_name(), "");
         assert_eq!(tray.title(), "odeyoh (recording)");
         let tooltip = tray.tool_tip();
         assert!(
@@ -294,6 +301,7 @@ mod tests {
 
         tray.set_recording(false);
         assert_icons_eq(&tray.icon_pixmap(), &idle);
+        assert_eq!(tray.icon_name(), "dev.odeyoh.Settings");
         assert_eq!(tray.title(), "odeyoh");
         assert_icons_eq(&tray.tool_tip().icon_pixmap, &idle);
     }

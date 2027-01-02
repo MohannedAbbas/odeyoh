@@ -51,6 +51,12 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 
 ### Fixed
 
+- Green recording background in the COSMIC panel: COSMIC's status-area prefers
+  `IconName` over `IconPixmap` when both are present, so the recording state
+  now clears `IconName` and lets the host render the green-backed pixmap; idle
+  restores `dev.odeyoh.Settings`. Added a tray unit test and verified over
+  D-Bus that `IconName` toggles between `dev.odeyoh.Settings` and `""` while
+  `IconPixmap`/`Title` change.
 - Install the `odeyoh Settings` desktop entry and its icon
   (`contrib/desktop/dev.odeyoh.Settings.desktop` +
   `dev.odeyoh.Settings.png` → `~/.local/share/applications/` and
