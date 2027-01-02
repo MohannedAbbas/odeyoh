@@ -3,7 +3,7 @@
 Local, Linux-native speech-to-text crates. **Core-first**: reusable Rust
 libraries and a thin CLI first; desktop input integration comes later.
 
-Status: early `0.3.0` workspace. English and Spanish only. APIs are `0.x` and
+Status: early `0.3.1` workspace. English and Spanish only. APIs are `0.x` and
 will change as external consumers appear.
 
 ## What works now

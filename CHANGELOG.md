@@ -7,13 +7,16 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 
 ## [Unreleased]
 
-## [0.3.0] - 2027-01-02
+## [0.3.1] - 2027-01-02
 
 ### Added
 
-- 0.3.0 release: publishes all twelve workspace crates, including the first
+- 0.3.1 release: publishes all twelve workspace crates, including the first
   crates.io releases of `odeyoh-ibus`, `odeyoh-fcitx` and `odeyoh-portal`; adds
   IBus/Fcitx5/RemoteDesktop delivery backends and the CI coverage/semver gates.
+  (The earlier `v0.3.0` tag/release was created before the version bump and
+  failed verification without publishing; GitHub's immutable-release rule
+  prevents reusing that tag name.)
 - New `odeyoh-ibus` crate: pure-Rust `zbus` 5.19.3 IBus backend (IBus private-bus
   address discovery with display preference and percent-decoded sockets;
   `IBusComponent`/`IBusEngineDesc`/`IBusText` GVariant encoding;
