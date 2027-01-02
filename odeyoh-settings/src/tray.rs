@@ -5,9 +5,10 @@ use gtk4 as gtk;
 use ksni::blocking::TrayMethods;
 
 const ICON_PNG: &[u8] = include_bytes!("../../contrib/desktop/dev.odeyoh.Settings.png");
+const LISTENING_ICON_PNG: &[u8] =
+    include_bytes!("../../contrib/desktop/dev.odeyoh.Settings-listening.png");
 const APP_ICON_NAME: &str = "dev.odeyoh.Settings";
-/// Adwaita-style success green used behind the icon while recording.
-pub(crate) const RECORDING_BACKGROUND_RGB: [u8; 3] = [46, 194, 126];
+const LISTENING_ICON_NAME: &str = "dev.odeyoh.Settings-listening";
 
 /// Actions requested from the StatusNotifierItem panel icon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,7 +68,11 @@ impl ksni::Tray for SettingsTray {
     }
 
     fn icon_name(&self) -> String {
-        APP_ICON_NAME.to_owned()
+        if self.recording {
+            LISTENING_ICON_NAME.to_owned()
+        } else {
+            APP_ICON_NAME.to_owned()
+        }
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
@@ -76,7 +81,7 @@ impl ksni::Tray for SettingsTray {
 
     fn tool_tip(&self) -> ksni::ToolTip {
         ksni::ToolTip {
-            icon_name: APP_ICON_NAME.to_owned(),
+            icon_name: self.icon_name(),
             icon_pixmap: self.current_icons().to_vec(),
             title: self.title(),
             description: if self.recording {
@@ -131,17 +136,17 @@ impl ksni::Tray for SettingsTray {
 pub(crate) fn spawn_tray(
     actions: Sender<TrayAction>,
 ) -> Result<ksni::blocking::Handle<SettingsTray>, String> {
-    let idle_icons = tray_icon_pixmaps(None);
-    let recording_icons = tray_icon_pixmaps(Some(RECORDING_BACKGROUND_RGB));
+    let idle_icons = tray_icon_pixmaps(ICON_PNG);
+    let recording_icons = tray_icon_pixmaps(LISTENING_ICON_PNG);
     SettingsTray::new(actions, idle_icons, recording_icons)
         .spawn()
         .map_err(|error| error.to_string())
 }
 
-fn tray_icon_pixmaps(background: Option<[u8; 3]>) -> Vec<ksni::Icon> {
+fn tray_icon_pixmaps(png: &[u8]) -> Vec<ksni::Icon> {
     let mut icons = Vec::new();
     let loader = gtk::gdk_pixbuf::PixbufLoader::new();
-    if loader.write(ICON_PNG).is_err() || loader.close().is_err() {
+    if loader.write(png).is_err() || loader.close().is_err() {
         return icons;
     }
     let Some(original) = loader.pixbuf() else {
@@ -159,42 +164,10 @@ fn tray_icon_pixmaps(background: Option<[u8; 3]>) -> Vec<ksni::Icon> {
             scaled.n_channels(),
             bytes.as_ref(),
         ) {
-            icons.push(match background {
-                Some(background) => recording_icon(&icon, background),
-                None => icon,
-            });
+            icons.push(icon);
         }
     }
     icons
-}
-
-/// Composite an ARGB32 icon over an opaque background color.
-pub(crate) fn recording_icon(icon: &ksni::Icon, background: [u8; 3]) -> ksni::Icon {
-    if icon.data.len() % 4 != 0 {
-        return icon.clone();
-    }
-    let mut data = Vec::with_capacity(icon.data.len());
-    let blend = |channel: u8, background: u8, alpha: u32| -> u8 {
-        ((u32::from(channel) * alpha + u32::from(background) * (255 - alpha) + 127) / 255) as u8
-    };
-    for pixel in icon.data.chunks_exact(4) {
-        let alpha = u32::from(pixel[0]);
-        match alpha {
-            0 => data.extend_from_slice(&[255, background[0], background[1], background[2]]),
-            255 => data.extend_from_slice(pixel),
-            _ => data.extend_from_slice(&[
-                255,
-                blend(pixel[1], background[0], alpha),
-                blend(pixel[2], background[1], alpha),
-                blend(pixel[3], background[2], alpha),
-            ]),
-        }
-    }
-    ksni::Icon {
-        width: icon.width,
-        height: icon.height,
-        data,
-    }
 }
 
 /// Convert row-strided RGBA/RGB pixels to the ARGB32 format ksni expects.
@@ -268,18 +241,20 @@ mod tests {
     }
 
     #[test]
-    fn set_recording_switches_icon_pixmap_title_and_tooltip() {
+    fn set_recording_switches_icon_name_pixmap_title_and_tooltip() {
         let (tx, _rx) = channel();
         let idle = vec![tiny_icon(vec![255, 1, 2, 3])];
-        let recording = vec![tiny_icon(vec![255, 46, 194, 126])];
+        let recording = vec![tiny_icon(vec![255, 0, 255, 0])];
         let mut tray = SettingsTray::new(tx, idle.clone(), recording.clone());
 
         assert_icons_eq(&tray.icon_pixmap(), &idle);
+        assert_eq!(tray.icon_name(), "dev.odeyoh.Settings");
         assert_eq!(tray.title(), "odeyoh");
         assert!(tray.tool_tip().description.contains("dictation"));
 
         tray.set_recording(true);
         assert_icons_eq(&tray.icon_pixmap(), &recording);
+        assert_eq!(tray.icon_name(), "dev.odeyoh.Settings-listening");
         assert_eq!(tray.title(), "odeyoh (recording)");
         let tooltip = tray.tool_tip();
         assert!(
@@ -290,50 +265,29 @@ mod tests {
             "{}",
             tooltip.description
         );
+        assert_eq!(tooltip.icon_name, "dev.odeyoh.Settings-listening");
         assert_icons_eq(&tooltip.icon_pixmap, &recording);
 
         tray.set_recording(false);
         assert_icons_eq(&tray.icon_pixmap(), &idle);
+        assert_eq!(tray.icon_name(), "dev.odeyoh.Settings");
         assert_eq!(tray.title(), "odeyoh");
         assert_icons_eq(&tray.tool_tip().icon_pixmap, &idle);
     }
 
     #[test]
-    fn recording_icon_composites_alpha_over_the_background() {
-        let source = ksni::Icon {
-            width: 3,
-            height: 1,
-            data: vec![
-                0, 0, 0, 0, // transparent
-                255, 10, 20, 30, // opaque
-                128, 255, 0, 0, // half-transparent red
-            ],
-        };
-        let result = recording_icon(&source, RECORDING_BACKGROUND_RGB);
-        assert_eq!(result.width, 3);
-        assert_eq!(result.height, 1);
-        assert_eq!(
-            result.data,
-            vec![
-                255, 46, 194, 126, // background through transparent pixel
-                255, 10, 20, 30, // opaque pixel unchanged
-                255, 151, 97, 63, // blended red over green
-            ]
-        );
-    }
-
-    #[test]
-    fn tray_icon_pixmaps_include_a_green_backed_recording_variant() {
-        let idle = tray_icon_pixmaps(None);
-        let recording = tray_icon_pixmaps(Some(RECORDING_BACKGROUND_RGB));
+    fn tray_icon_pixmaps_include_idle_and_listening_artwork() {
+        let idle = tray_icon_pixmaps(ICON_PNG);
+        let listening = tray_icon_pixmaps(LISTENING_ICON_PNG);
         assert_eq!(idle.len(), 2);
-        assert_eq!(recording.len(), 2);
+        assert_eq!(listening.len(), 2);
         assert_eq!(idle[0].width, 64);
         assert_eq!(idle[1].width, 32);
-        assert_ne!(idle[0].data, recording[0].data);
-        // The source icon has transparent corners, so the recording variant
-        // shows the opaque green background there.
-        assert_eq!(&recording[0].data[..4], &[255, 46, 194, 126]);
+        assert_ne!(idle[0].data, listening[0].data);
+        // The idle artwork has transparent corners; the listening artwork has
+        // an opaque pure-green background.
+        assert_eq!(&idle[0].data[..4], &[0, 0, 0, 0]);
+        assert_eq!(&listening[0].data[..4], &[255, 0, 255, 0]);
     }
 
     #[test]

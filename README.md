@@ -59,8 +59,8 @@ will change as external consumers appear.
   live daemon status indicator, Start/Stop/Cancel controls, model cache
   status, editable `odeyohd.env` settings with `Save & restart odeyohd`,
   copyable hotkey command, and a **panel indicator** (StatusNotifierItem)
-  with Show/Toggle/Cancel/Quit actions, hide-to-panel behavior and a green
-  icon background while dictation is recording. Build it
+  with Show/Toggle/Cancel/Quit actions, hide-to-panel behavior and a dedicated
+  green listening icon while dictation is recording. Build it
   with `make install SETTINGS=1` (needs GTK4/libadwaita development packages;
   also installs an **odeyoh Settings** application-menu entry + icon) or
   `cargo run -p odeyoh-settings`; see

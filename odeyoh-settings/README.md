@@ -23,9 +23,10 @@ While the app is running it registers a StatusNotifierItem icon in the
 desktop's status area/panel using the odeyoh icon:
 
 - while `odeyohd` is recording (started from the app, the panel menu or the
-  desktop shortcut), the panel icon switches to a green background, the title
-  becomes `odeyoh (recording)`, and the tooltip says it is listening; it turns
-  back to the normal icon when recording stops;
+  desktop shortcut), the panel icon swaps to the dedicated listening artwork
+  (`dev.odeyoh.Settings-listening`, green background), the title becomes
+  `odeyoh (recording)`, and the tooltip says it is listening; it turns back to
+  the normal icon when recording stops;
 - left-click the panel icon to show/focus the settings window;
 - launching the app again while it is hidden in the panel shows the existing
   window instead of creating a second indicator;
@@ -73,12 +74,12 @@ make install SETTINGS=1 SKIP_MODEL=1
 
 `scripts/install-local.sh --settings` builds and installs
 `~/.local/bin/odeyoh-settings`, the application-menu entry
-`~/.local/share/applications/dev.odeyoh.Settings.desktop`, and the app icon
-`~/.local/share/icons/hicolor/512x512/apps/dev.odeyoh.Settings.png` (from
-`contrib/desktop/dev.odeyoh.Settings.png`); launch **odeyoh Settings** from the
-application menu and `make uninstall` removes all three. The script preflights
-`pkg-config --exists gtk4 libadwaita-1` and prints distro hints if the
-development packages are missing.
+`~/.local/share/applications/dev.odeyoh.Settings.desktop`, and both app icons
+`~/.local/share/icons/hicolor/512x512/apps/dev.odeyoh.Settings.png` and
+`dev.odeyoh.Settings-listening.png` (from `contrib/desktop/`); launch
+**odeyoh Settings** from the application menu and `make uninstall` removes all
+of them. The script preflights `pkg-config --exists gtk4 libadwaita-1` and
+prints distro hints if the development packages are missing.
 
 ## Settings written to `odeyohd.env`
 
@@ -113,6 +114,6 @@ Unit tests cover env-file parsing/rendering (including quoting, comments,
 unknown keys, duplicate keys and invalid values), settings application with a
 fake service controller, daemon response/error mapping, socket client round
 trip, model status summaries, tray menu/activate actions, recording/idle tray
-state switching, ARGB icon pixmap conversion, green background compositing and
-tray metadata. A live GUI check against a running `odeyohd` is a manual check
-(see `PLAN.md`).
+state switching, ARGB icon pixmap conversion, idle/listening artwork decoding
+and tray metadata. A live GUI check against a running `odeyohd` is a manual
+check (see `PLAN.md`).
