@@ -89,6 +89,9 @@ jobs:
       - name: Test install-script environment handling
         run: ./scripts/tests/install-local-env.sh
 
+      - name: Test coverage threshold script
+        run: ./scripts/tests/coverage-summary.sh
+
   publish-crates:
     name: Publish crates to crates.io
     needs: verify

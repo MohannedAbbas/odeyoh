@@ -63,6 +63,15 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 
 ### Changed
 
+- Faster CI tests/coverage: unit and integration tests now run once under
+  `cargo-llvm-cov` in the renamed `Tests + coverage` job instead of separate
+  `cargo test --lib --bins` / `--test '*'` steps plus two coverage runs.
+  `scripts/coverage.sh` writes `target/llvm-cov/coverage.lcov` and
+  `coverage-summary.json`; `scripts/coverage_summary.py` evaluates pure >= 90%
+  and workspace >= 80% thresholds from the single JSON report (thresholds
+  unchanged); pull requests additionally enforce >= 80% changed-lines coverage
+  with `diff-coverage` (`cargo install diff-coverage --locked`). Added
+  `scripts/tests/coverage-summary.sh`; doc tests stay in `T0/T1 fast checks`.
 - Semver checks now cover every workspace crate, including the newly published
   `odeyoh-ibus`, `odeyoh-fcitx` and `odeyoh-portal` packages.
 
