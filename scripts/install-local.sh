@@ -23,8 +23,9 @@ Options:
   --unit-dir DIR      systemd user unit directory (default: ~/.config/systemd/user)
   --config-dir DIR    odeyoh config directory (default: ~/.config/odeyoh)
   --desktop-dir DIR   application menu directory (default: ~/.local/share/applications)
+  --icon-dir DIR      app icon directory (default: ~/.local/share/icons/hicolor/512x512/apps)
   --no-start          Install files only; do not call systemctl
-  --uninstall         Stop/disable service, remove unit + binaries + desktop entry (keeps models/env)
+  --uninstall         Stop/disable service, remove unit + binaries + desktop entry + icon (keeps models/env)
   -h, --help          Show this help
 EOF
 }
@@ -41,6 +42,7 @@ uninstall=0
 unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/odeyoh"
 desktop_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+icon_dir="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/512x512/apps"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -82,6 +84,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --desktop-dir)
       desktop_dir="${2:?--desktop-dir needs a directory}"
+      shift 2
+      ;;
+    --icon-dir)
+      icon_dir="${2:?--icon-dir needs a directory}"
       shift 2
       ;;
     --no-start)
@@ -145,6 +151,7 @@ bin_dir="${prefix}/bin"
 unit_path="${unit_dir}/odeyohd.service"
 env_path="${config_dir}/odeyohd.env"
 desktop_path="${desktop_dir}/dev.odeyoh.Settings.desktop"
+icon_path="${icon_dir}/dev.odeyoh.Settings.png"
 socket_path="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/odeyoh/odeyohd.sock"
 
 if (( uninstall )); then
@@ -152,11 +159,11 @@ if (( uninstall )); then
     systemctl --user disable --now odeyohd.service >/dev/null 2>&1 || true
     systemctl --user daemon-reload >/dev/null 2>&1 || true
   fi
-  rm -f "${unit_path}" "${bin_dir}/odeyohd" "${bin_dir}/odeyoh" "${bin_dir}/odeyoh-settings" "${desktop_path}"
+  rm -f "${unit_path}" "${bin_dir}/odeyohd" "${bin_dir}/odeyoh" "${bin_dir}/odeyoh-settings" "${desktop_path}" "${icon_path}"
   if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "${desktop_dir}" >/dev/null 2>&1 || true
   fi
-  echo "Removed ${bin_dir}/odeyohd, ${bin_dir}/odeyoh, ${bin_dir}/odeyoh-settings, ${desktop_path} and ${unit_path} (models and ${env_path} kept)."
+  echo "Removed ${bin_dir}/odeyohd, ${bin_dir}/odeyoh, ${bin_dir}/odeyoh-settings, ${desktop_path}, ${icon_path} and ${unit_path} (models and ${env_path} kept)."
   exit 0
 fi
 
@@ -230,18 +237,28 @@ install -m 0755 "${src_bin}/odeyohd" "${bin_dir}/odeyohd"
 install -m 0755 "${src_bin}/odeyoh" "${bin_dir}/odeyoh"
 if (( settings )); then
   desktop_template="${repo_root}/contrib/desktop/dev.odeyoh.Settings.desktop"
+  icon_template="${repo_root}/contrib/desktop/dev.odeyoh.Settings.png"
   if [[ ! -f "${desktop_template}" ]]; then
     echo "error: missing desktop entry template at ${desktop_template}" >&2
     exit 1
   fi
+  if [[ ! -f "${icon_template}" ]]; then
+    echo "error: missing app icon template at ${icon_template}" >&2
+    exit 1
+  fi
   install -m 0755 "${src_bin}/odeyoh-settings" "${bin_dir}/odeyoh-settings"
-  mkdir -p "${desktop_dir}"
+  mkdir -p "${desktop_dir}" "${icon_dir}"
   sed "s|^Exec=.*|Exec=${bin_dir}/odeyoh-settings|" "${desktop_template}" > "${desktop_path}"
   chmod 0644 "${desktop_path}"
+  install -m 0644 "${icon_template}" "${icon_path}"
   if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "${desktop_dir}" >/dev/null 2>&1 || true
   fi
-  echo "Installed ${desktop_path} (launch 'odeyoh Settings' from the application menu)"
+  icon_theme_root="${icon_dir%/512x512/apps}"
+  if [[ "${icon_theme_root}" != "${icon_dir}" ]] && command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f -t "${icon_theme_root}" >/dev/null 2>&1 || true
+  fi
+  echo "Installed ${desktop_path} and ${icon_path} (launch 'odeyoh Settings' from the application menu)"
 fi
 
 if [[ -n "${lang}" ]]; then
@@ -289,7 +306,7 @@ fi
 chmod 0644 "${unit_path}"
 
 if (( settings )); then
-  echo "Installed ${bin_dir}/odeyohd, ${bin_dir}/odeyoh, ${bin_dir}/odeyoh-settings, ${desktop_path} and ${unit_path}"
+  echo "Installed ${bin_dir}/odeyohd, ${bin_dir}/odeyoh, ${bin_dir}/odeyoh-settings, ${desktop_path}, ${icon_path} and ${unit_path}"
 else
   echo "Installed ${bin_dir}/odeyohd, ${bin_dir}/odeyoh and ${unit_path}"
 fi
