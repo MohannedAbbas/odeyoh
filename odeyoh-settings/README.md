@@ -22,7 +22,13 @@ and portal fallback work on their own.
 While the app is running it registers a StatusNotifierItem icon in the
 desktop's status area/panel using the odeyoh icon:
 
+- while `odeyohd` is recording (started from the app, the panel menu or the
+  desktop shortcut), the panel icon switches to a green background, the title
+  becomes `odeyoh (recording)`, and the tooltip says it is listening; it turns
+  back to the normal icon when recording stops;
 - left-click the panel icon to show/focus the settings window;
+- launching the app again while it is hidden in the panel shows the existing
+  window instead of creating a second indicator;
 - menu: **Open settings**, **Start / stop dictation**, **Cancel dictation**,
   **Quit**;
 - the header-bar minimize-to-panel button hides the window without quitting;
@@ -106,6 +112,7 @@ cargo clippy -p odeyoh-settings --all-targets --all-features -- -D warnings
 Unit tests cover env-file parsing/rendering (including quoting, comments,
 unknown keys, duplicate keys and invalid values), settings application with a
 fake service controller, daemon response/error mapping, socket client round
-trip, model status summaries, tray menu/activate actions, ARGB icon pixmap
-conversion and tray metadata. A live GUI check against a running `odeyohd` is
-a manual check (see `PLAN.md`).
+trip, model status summaries, tray menu/activate actions, recording/idle tray
+state switching, ARGB icon pixmap conversion, green background compositing and
+tray metadata. A live GUI check against a running `odeyohd` is a manual check
+(see `PLAN.md`).

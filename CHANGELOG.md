@@ -9,6 +9,14 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 
 ### Added
 
+- `odeyoh-settings` recording indicator: while `odeyohd` is recording (toggled
+  from the shortcut, app, or panel menu), the StatusNotifierItem panel icon
+  switches to an Adwaita-green (`#2ec27e`) background, title
+  `odeyoh (recording)`, and a "Recording — listening for dictation" tooltip;
+  it returns to the normal icon when recording stops. Daemon status polling is
+  now 500 ms so shortcut toggles update the panel promptly. Also fixed
+  single-instance activation to present the existing window instead of opening
+  another window/tray indicator.
 - `odeyoh-settings` panel indicator: registers a StatusNotifierItem icon
   (`ksni` 0.3.9, blocking/async-io, no tokio) with the odeyoh icon, left-click
   to show the window, and menu actions **Open settings**, **Start / stop
