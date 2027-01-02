@@ -1,6 +1,8 @@
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::mpsc;
+use std::time::Duration;
 
 use adw::prelude::*;
 use gtk4 as gtk;
@@ -13,6 +15,7 @@ use odeyohd::Command;
 use crate::config::{self, DaemonConfig, EngineChoice, SinkChoice, SystemdService};
 use crate::daemon::{self, SocketControl, StatusSnapshot};
 use crate::models;
+use crate::tray::{self, SettingsTray, TrayAction};
 
 const APP_ID: &str = "dev.odeyoh.Settings";
 
@@ -40,6 +43,7 @@ struct UiState {
     cache_entry: adw::EntryRow,
     toast_overlay: adw::ToastOverlay,
     last_snapshot: Option<StatusSnapshot>,
+    _tray_handle: Option<ksni::blocking::Handle<SettingsTray>>,
 }
 
 /// Launch the GTK4/libadwaita settings window.
@@ -66,6 +70,11 @@ fn build_window(app: &adw::Application, socket: Option<PathBuf>, config_path: Op
     let title = gtk::Label::new(Some("odeyoh"));
     title.add_css_class("title");
     header.set_title_widget(Some(&title));
+    let hide_to_panel_button = gtk::Button::from_icon_name("window-minimize-symbolic");
+    hide_to_panel_button.set_tooltip_text(Some("Hide to panel"));
+    hide_to_panel_button.add_css_class("flat");
+    hide_to_panel_button.set_visible(false);
+    header.pack_start(&hide_to_panel_button);
 
     let toolbar = adw::ToolbarView::new();
     toolbar.add_top_bar(&header);
@@ -284,6 +293,28 @@ fn build_window(app: &adw::Application, socket: Option<PathBuf>, config_path: Op
         config_error_row.set_visible(true);
     }
 
+    let (tray_tx, tray_rx) = mpsc::channel::<TrayAction>();
+    let tray_handle = match tray::spawn_tray(tray_tx) {
+        Ok(handle) => Some(handle),
+        Err(error) => {
+            eprintln!("odeyoh-settings: panel indicator unavailable: {error}");
+            None
+        }
+    };
+    let tray_available = tray_handle.is_some();
+    if tray_available {
+        hide_to_panel_button.set_visible(true);
+        let window_for_hide = window.clone();
+        hide_to_panel_button.connect_clicked(move |_| {
+            window_for_hide.set_visible(false);
+        });
+        let window_for_close = window.clone();
+        window.connect_close_request(move |_| {
+            window_for_close.set_visible(false);
+            gtk::glib::Propagation::Stop
+        });
+    }
+
     let state = Rc::new(RefCell::new(UiState {
         control,
         socket_error,
@@ -303,6 +334,7 @@ fn build_window(app: &adw::Application, socket: Option<PathBuf>, config_path: Op
         cache_entry,
         toast_overlay,
         last_snapshot: None,
+        _tray_handle: tray_handle,
     }));
 
     // --- Callbacks -------------------------------------------------------
@@ -346,6 +378,31 @@ fn build_window(app: &adw::Application, socket: Option<PathBuf>, config_path: Op
         let state = Rc::clone(&state);
         gtk::glib::timeout_add_seconds_local(2, move || {
             refresh_all(&state);
+            gtk::glib::ControlFlow::Continue
+        });
+    }
+    {
+        let state = Rc::clone(&state);
+        let window_for_tray = window.clone();
+        let application = app.clone();
+        gtk::glib::timeout_add_local(Duration::from_millis(150), move || {
+            while let Ok(action) = tray_rx.try_recv() {
+                match action {
+                    TrayAction::Show => {
+                        window_for_tray.present();
+                    }
+                    TrayAction::ToggleDictation => {
+                        send_action(&state, Command::Toggle);
+                    }
+                    TrayAction::CancelDictation => {
+                        send_action(&state, Command::Cancel);
+                    }
+                    TrayAction::Quit => {
+                        application.quit();
+                        break;
+                    }
+                }
+            }
             gtk::glib::ControlFlow::Continue
         });
     }

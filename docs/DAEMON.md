@@ -146,7 +146,9 @@ downloaded models and `~/.config/odeyoh/odeyohd.env`.
 
 `odeyoh-settings` is an optional GTK4/libadwaita reference front-end. It shows
 the live daemon indicator, Start/Stop/Cancel controls, local model status and
-editable settings, and restarts `odeyohd.service` after saving:
+editable settings, restarts `odeyohd.service` after saving, and registers a
+panel indicator (StatusNotifierItem) so it can be hidden/shown from the panel
+and quit from the panel menu:
 
 ```sh
 make install SETTINGS=1

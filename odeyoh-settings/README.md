@@ -10,10 +10,28 @@ the `odeyoh` CLI:
 - Parakeet and Whisper model status and cache directory;
 - edit `odeyohd` settings in `$XDG_CONFIG_HOME/odeyoh/odeyohd.env` and restart
   `odeyohd.service`;
+- panel indicator (StatusNotifierItem / system tray) with Open, Start/stop,
+  Cancel and Quit actions, plus **Hide to panel** / close-to-panel behavior;
 - copy the desktop-shortcut command (`odeyoh toggle`).
 
 The GUI is not required for dictation; the CLI, daemon, IBus/Fcitx5 engines
 and portal fallback work on their own.
+
+## Panel indicator / minimize to panel
+
+While the app is running it registers a StatusNotifierItem icon in the
+desktop's status area/panel using the odeyoh icon:
+
+- left-click the panel icon to show/focus the settings window;
+- menu: **Open settings**, **Start / stop dictation**, **Cancel dictation**,
+  **Quit**;
+- the header-bar minimize-to-panel button hides the window without quitting;
+- closing the window while the panel icon is active also hides it instead of
+  quitting — use **Quit** in the panel menu to exit;
+- if the desktop has no `org.kde.StatusNotifierWatcher` (COSMIC/KDE normally
+  provide one; GNOME needs an AppIndicator extension), the app still works but
+  closing the window exits normally and the panel icon is unavailable
+  (a warning is printed to stderr).
 
 ## Build and run
 
@@ -88,5 +106,6 @@ cargo clippy -p odeyoh-settings --all-targets --all-features -- -D warnings
 Unit tests cover env-file parsing/rendering (including quoting, comments,
 unknown keys, duplicate keys and invalid values), settings application with a
 fake service controller, daemon response/error mapping, socket client round
-trip and model status summaries. A live GUI check against a running `odeyohd`
-is a manual check (see `PLAN.md`).
+trip, model status summaries, tray menu/activate actions, ARGB icon pixmap
+conversion and tray metadata. A live GUI check against a running `odeyohd` is
+a manual check (see `PLAN.md`).
