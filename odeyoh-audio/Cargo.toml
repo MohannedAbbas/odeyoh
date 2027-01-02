@@ -6,6 +6,12 @@ rust-version.workspace = true
 license.workspace = true
 description = "WAV decoding and canonical 16 kHz mono audio for odeyoh"
 repository.workspace = true
+readme = "README.md"
+keywords = ["audio", "wav", "resampling", "vad", "speech-to-text"]
+categories = ["multimedia::audio"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [dependencies]
 cpal.workspace = true

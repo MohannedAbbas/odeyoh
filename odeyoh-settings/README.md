@@ -76,7 +76,7 @@ make install SETTINGS=1 SKIP_MODEL=1
 `~/.local/bin/odeyoh-settings`, the application-menu entry
 `~/.local/share/applications/dev.odeyoh.Settings.desktop`, and both app icons
 `~/.local/share/icons/hicolor/512x512/apps/dev.odeyoh.Settings.png` and
-`dev.odeyoh.Settings-listening.png` (from `contrib/desktop/`); launch
+`dev.odeyoh.Settings-listening.png` (from `odeyoh-settings/assets/`); launch
 **odeyoh Settings** from the application menu and `make uninstall` removes all
 of them. The script preflights `pkg-config --exists gtk4 libadwaita-1` and
 prints distro hints if the development packages are missing.

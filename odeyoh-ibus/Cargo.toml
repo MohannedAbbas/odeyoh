@@ -6,6 +6,12 @@ rust-version.workspace = true
 license.workspace = true
 description = "IBus text delivery backend for odeyoh"
 repository.workspace = true
+readme = "README.md"
+keywords = ["ibus", "linux", "text-input", "speech-to-text", "dbus"]
+categories = ["os::linux-apis"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [dependencies]
 odeyoh-core.workspace = true

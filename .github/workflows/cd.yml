@@ -80,6 +80,9 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: Dry-run publish workspace crates
+        run: ./scripts/publish-dry-run.sh
+
       - name: Test publish-script retry behavior
         run: ./scripts/tests/publish-crates-rate-limit.sh
 

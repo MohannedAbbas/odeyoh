@@ -18,20 +18,27 @@ fn read_toml(path: PathBuf) -> Value {
         .unwrap_or_else(|error| panic!("failed to parse {}: {error}", path.display()))
 }
 
-fn publish_order() -> Vec<String> {
-    let script = fs::read_to_string(workspace_root().join("scripts/publish-crates.sh"))
-        .expect("read scripts/publish-crates.sh");
-    let start = script.find("CRATES=(").expect("CRATES=( in publish script") + "CRATES=(".len();
+fn crate_list_from_script(relative_path: &str) -> Vec<String> {
+    let script = fs::read_to_string(workspace_root().join(relative_path))
+        .unwrap_or_else(|error| panic!("failed to read {relative_path}: {error}"));
+    let start = script
+        .find("CRATES=(")
+        .unwrap_or_else(|| panic!("CRATES=( in {relative_path}"))
+        + "CRATES=(".len();
     let rest = &script[start..];
     let end = rest
         .find(")\n")
-        .expect("closing ) for CRATES in publish script");
+        .unwrap_or_else(|| panic!("closing ) for CRATES in {relative_path}"));
     rest[..end]
         .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .map(|line| line.trim_matches('"').to_owned())
         .collect()
+}
+
+fn publish_order() -> Vec<String> {
+    crate_list_from_script("scripts/publish-crates.sh")
 }
 
 #[test]
@@ -126,6 +133,115 @@ fn every_workspace_dependency_is_published_before_its_dependent() {
     assert!(
         failures.is_empty(),
         "publish order violates workspace dependencies:\n{}",
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn publish_dry_run_script_covers_the_publish_order() {
+    assert_eq!(
+        crate_list_from_script("scripts/publish-dry-run.sh"),
+        publish_order(),
+        "scripts/publish-dry-run.sh must follow scripts/publish-crates.sh order"
+    );
+}
+
+#[test]
+fn every_workspace_crate_has_docs_and_package_metadata() {
+    const ALLOWED_CATEGORIES: &[&str] = &[
+        "accessibility",
+        "artificial-intelligence",
+        "command-line-utilities",
+        "development-tools",
+        "filesystem",
+        "gui",
+        "multimedia::audio",
+        "os::linux-apis",
+        "text-processing",
+    ];
+
+    let root = workspace_root();
+    let workspace = read_toml(root.join("Cargo.toml"));
+    let mut failures = Vec::new();
+    for member in workspace["workspace"]["members"]
+        .as_array()
+        .expect("workspace.members")
+    {
+        let member = member.as_str().expect("member string");
+        let manifest = read_toml(root.join(member).join("Cargo.toml"));
+        let package = manifest["package"].as_table().expect("package table");
+
+        if package.get("readme").and_then(Value::as_str) != Some("README.md") {
+            failures.push(format!("{member}: readme must be explicitly `README.md`"));
+        }
+        if !root.join(member).join("README.md").is_file() {
+            failures.push(format!("{member}: README.md is missing"));
+        }
+        let repository_ok = match package.get("repository") {
+            Some(Value::String(value)) => value == "https://github.com/MohannedAbbas/odeyoh",
+            Some(Value::Table(table)) => {
+                table.get("workspace").and_then(Value::as_bool) == Some(true)
+            }
+            _ => false,
+        };
+        if !repository_ok {
+            failures.push(format!(
+                "{member}: repository must be set or inherit workspace.package.repository"
+            ));
+        }
+
+        let keywords = package
+            .get("keywords")
+            .and_then(Value::as_array)
+            .map(|values| values.iter().filter_map(Value::as_str).collect::<Vec<_>>())
+            .unwrap_or_default();
+        if keywords.is_empty() || keywords.len() > 5 {
+            failures.push(format!("{member}: expected 1..=5 keywords"));
+        }
+        for keyword in &keywords {
+            let valid = !keyword.is_empty()
+                && keyword.len() <= 20
+                && keyword
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+            if !valid {
+                failures.push(format!("{member}: invalid keyword `{keyword}`"));
+            }
+        }
+
+        let categories = package
+            .get("categories")
+            .and_then(Value::as_array)
+            .map(|values| values.iter().filter_map(Value::as_str).collect::<Vec<_>>())
+            .unwrap_or_default();
+        if categories.is_empty() || categories.len() > 5 {
+            failures.push(format!("{member}: expected 1..=5 categories"));
+        }
+        for category in &categories {
+            if !ALLOWED_CATEGORIES.contains(category) {
+                failures.push(format!("{member}: unknown category `{category}`"));
+            }
+        }
+
+        let docs_rs = manifest
+            .get("package")
+            .and_then(|package| package.get("metadata"))
+            .and_then(|metadata| metadata.get("docs"))
+            .and_then(|docs| docs.get("rs"));
+        if docs_rs
+            .and_then(|rs| rs.get("all-features"))
+            .and_then(Value::as_bool)
+            != Some(true)
+        {
+            failures.push(format!(
+                "{member}: package.metadata.docs.rs.all-features must be true"
+            ));
+        }
+    }
+
+    assert!(
+        failures.is_empty(),
+        "crate package/docs metadata is incomplete:\n{}",
         failures.join("\n")
     );
 }

@@ -9,9 +9,23 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 
 ### Added
 
+- Package and docs.rs metadata for all 13 workspace crates: explicit
+  `readme = "README.md"`, `keywords`, `categories`, existing
+  `repository.workspace = true`, and `[package.metadata.docs.rs]
+  all-features = true`; enforced by
+  `odeyoh_cli/tests/publish_order.rs` (`every_workspace_crate_has_docs_and_package_metadata`).
+- Publish dry-run gate: new `scripts/publish-dry-run.sh` (`make publish-dry-run`)
+  runs `cargo publish --dry-run --locked` for every crate in publish order
+  (enforced by `publish_dry_run_script_covers_the_publish_order`) and runs in
+  CD release verification. Verified locally for all 13 crates.
+- Moved `odeyoh-settings` icon assets from `contrib/desktop/` into
+  `odeyoh-settings/assets/` so they are included in the published crate
+  tarball (`include_bytes!` paths stay inside the package); the dry-run caught
+  and verified this fix.
+
 - `odeyoh-settings` recording indicator: while `odeyohd` is recording (toggled
   from the shortcut, app, or panel menu), the StatusNotifierItem swaps to the
-  dedicated listening icon (`contrib/desktop/dev.odeyoh.Settings-listening.png`,
+  dedicated listening icon (`odeyoh-settings/assets/dev.odeyoh.Settings-listening.png`,
   bright green background, installed as `dev.odeyoh.Settings-listening`) and
   switches its title to `odeyoh (recording)` with a "Recording — listening for
   dictation" tooltip; it returns to the normal icon when recording stops.
@@ -56,7 +70,8 @@ usual `0.x` caveat: APIs may change between minor versions until 1.0.
 
 - Install the `odeyoh Settings` desktop entry and its icons
   (`contrib/desktop/dev.odeyoh.Settings.desktop` +
-  `dev.odeyoh.Settings.png` + `dev.odeyoh.Settings-listening.png` →
+  `odeyoh-settings/assets/dev.odeyoh.Settings.png` +
+  `odeyoh-settings/assets/dev.odeyoh.Settings-listening.png` →
   `~/.local/share/applications/` and
   `~/.local/share/icons/hicolor/512x512/apps/`) with
   `make install SETTINGS=1` / `install-local.sh --settings`, so the settings

@@ -14,8 +14,10 @@ is no separate manual publish workflow.
 ## Jobs
 
 1. **Verify release** — format, strict clippy, `cargo test --workspace
-   --all-features`, doctests, docs with `-D warnings`, and
-   `cargo package --list --locked` for every crate.
+   --all-features`, doctests, docs with `-D warnings`,
+   `cargo package --list --locked` for every crate, and
+   `./scripts/publish-dry-run.sh` (`make publish-dry-run`) to package and
+   verify every crate in dependency order without uploading.
    CI separately runs coverage gates (`./scripts/coverage.sh`) and
    `cargo-semver-checks` against the published crates.io baseline for every
    workspace crate. When adding a brand-new crate, exclude it from the semver
@@ -97,3 +99,18 @@ done
 A full `cargo package` verification of a downstream crate needs its workspace
 dependencies published first (or `--no-verify` for a file-only check). The CD
 publish job handles that ordering.
+
+To verify the full publish path locally without uploading:
+
+```sh
+./scripts/publish-dry-run.sh
+# or: make publish-dry-run
+```
+
+Each crate declares `readme`, `keywords`, `categories`,
+`repository.workspace = true`, and `[package.metadata.docs.rs]
+all-features = true`; `odeyoh-cli/tests/publish_order.rs` enforces this metadata
+and keeps the dry-run crate list in sync with `scripts/publish-crates.sh`.
+Docs.rs builds with all features (whisper-rs and ort skip native linking when
+`DOCS_RS` is set; GTK4/libadwaita development libraries are needed for
+`odeyoh-settings`).

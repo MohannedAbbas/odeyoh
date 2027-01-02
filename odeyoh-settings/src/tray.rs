@@ -4,9 +4,8 @@ use gtk::gdk_pixbuf::prelude::*;
 use gtk4 as gtk;
 use ksni::blocking::TrayMethods;
 
-const ICON_PNG: &[u8] = include_bytes!("../../contrib/desktop/dev.odeyoh.Settings.png");
-const LISTENING_ICON_PNG: &[u8] =
-    include_bytes!("../../contrib/desktop/dev.odeyoh.Settings-listening.png");
+const ICON_PNG: &[u8] = include_bytes!("../assets/dev.odeyoh.Settings.png");
+const LISTENING_ICON_PNG: &[u8] = include_bytes!("../assets/dev.odeyoh.Settings-listening.png");
 const APP_ICON_NAME: &str = "dev.odeyoh.Settings";
 const LISTENING_ICON_NAME: &str = "dev.odeyoh.Settings-listening";
 
